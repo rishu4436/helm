@@ -28,7 +28,7 @@ Production above is unchanged (UX 2.0). The agents/AI work is deployed only to p
 
 | Piece | Preview | Notes |
 |---|---|---|
-| Companion | https://helm-git-feature-helm-agents-rishu4436s-projects.vercel.app (Vercel `dpl_ENGFgMRPKh4Uk2cHaN31ZuAF1PXU`, target preview) | Preview builds call the agents preview API (`NEXT_PUBLIC_VERCEL_ENV === 'preview'` → `PREVIEW_API`). |
+| Companion | https://helm-git-feature-helm-agents-rishu4436s-projects.vercel.app (Vercel `dpl_7oDAiceHLRX4HAK6McXwEo2bFgxH`, target preview) | Preview builds call the agents preview API (`NEXT_PUBLIC_VERCEL_ENV === 'preview'` → `PREVIEW_API`). |
 | API + inline worker | https://helm-api-agents-preview.onrender.com (Render free web service `srv-dc5t2hkipgvc73b1m2i0`, Singapore) | `HELM_AGENT_WORKER=inline`, `HELM_LIVE_TRADING=false`, self keep-alive `HELM_KEEPALIVE_URL` (10 min). Health: `/health`, `/health/worker`, `/v1/agents/worker/health`. Deploys are triggered via the Render API (auto-deploy off). |
 | Database | Neon project `mute-band-45994041`, branch `helm-agents-preview` (`br-old-smoke-binq1ip3`) | Migrations `20261129064651_helm_agents`, `20261129073102_helm_intelligence` applied with `prisma migrate deploy` over the **direct** (non-pooler) URL — the pooler breaks Prisma's advisory lock (P1002). Role password rotated 29 Nov 12:59 IST. |
 | UX 2.0 preview API | https://helm-api-ux2-preview.onrender.com | Neon branch `ux-v2-preview` role password rotated 29 Nov 12:59 IST; service redeployed with the new `DATABASE_URL` (live 13:01 IST), `/health` → `db: ok`. |
