@@ -25,7 +25,9 @@
 
 @layer components {
   .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
-  .card { background: var(--color-graphite-900); border: 1px solid var(--color-graphite-800); border-radius: 14px; }
+  .card { background: var(--color-graphite-900); border: 1px solid var(--color-graphite-800); border-radius: 14px; min-width: 0; }
+  /* Grid/flex children may shrink below their content width (phones); wide tables scroll inside their card. */
+  .grid > * { min-width: 0; }
   .btn { display: inline-flex; align-items: center; gap: .5rem; border-radius: 10px; padding: .55rem 1rem; font-weight: 600; font-size: .875rem; transition: background .15s, color .15s, border-color .15s; }
   .btn-amber { background: var(--color-amber-helm); color: #1a1205; }
   .btn-amber:hover { background: #ffb73d; }

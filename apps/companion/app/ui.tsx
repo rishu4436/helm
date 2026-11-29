@@ -1,6 +1,6 @@
 'use client'
 import Link from 'next/link'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ApiError } from '@/lib/api'
 import type { ImageBox, ScreenSpec } from '@helm/glasses/src/layout'
 import { layoutGraphic } from '@helm/glasses/src/gfx/graphics'
@@ -32,8 +32,8 @@ export function PageHeader({ title, subtitle, actions, kicker }: { title: string
 export function Card({ title, action, children, className = '', pad = true, testId }: { title?: React.ReactNode; action?: React.ReactNode; children: React.ReactNode; className?: string; pad?: boolean; testId?: string }) {
   return (
     <section className={`card ${className}`} data-testid={testId}>
-      {(title || action) && <div className="flex items-center gap-3 border-b border-graphite-800 px-5 py-3"><h2 className="text-[12px] font-semibold tracking-[0.16em] text-graphite-300 uppercase">{title}</h2><div className="ml-auto flex gap-2">{action}</div></div>}
-      <div className={pad ? 'p-5' : ''}>{children}</div>
+      {(title || action) && <div className="flex flex-wrap items-center gap-3 border-b border-graphite-800 px-5 py-3"><h2 className="text-[12px] font-semibold tracking-[0.16em] text-graphite-300 uppercase">{title}</h2><div className="ml-auto flex flex-wrap gap-2">{action}</div></div>}
+      <div className={`min-w-0 ${pad ? 'p-5' : 'overflow-x-auto'}`}>{children}</div>
     </section>
   )
 }
@@ -105,9 +105,24 @@ export function Segmented<T extends string>({ value, options, onChange, testId }
 }
 
 /** Faithful G2 HUD render of a ScreenSpec (576×288, single green, firmware-like font metrics). */
-export function G2Screen({ spec, selected = 0, scale = 1, caption, testId }: { spec: ScreenSpec; selected?: number; scale?: number; caption?: string; testId?: string }) {
+/** Fits the 576×288 lens to narrow containers (phones) without ever scaling above `max`. */
+function useFitScale(max: number) {
+  const ref = useRef<HTMLElement>(null)
+  const [scale, setScale] = useState(max)
+  useEffect(() => {
+    const el = ref.current?.parentElement
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const fit = () => setScale(Math.min(max, Math.max(0.3, el.clientWidth / 576)))
+    fit()
+    const ro = new ResizeObserver(fit); ro.observe(el)
+    return () => ro.disconnect()
+  }, [max])
+  return [ref, scale] as const
+}
+export function G2Screen({ spec, selected = 0, scale: max = 1, caption, testId }: { spec: ScreenSpec; selected?: number; scale?: number; caption?: string; testId?: string }) {
+  const [ref, scale] = useFitScale(max)
   return (
-    <figure className="inline-block" data-testid={testId}>
+    <figure ref={ref} className="inline-block max-w-full" data-testid={testId} data-scale={scale.toFixed(3)}>
       <div className="g2-glass relative overflow-hidden rounded-[18px] border border-graphite-800" style={{ width: 576 * scale, height: 288 * scale }}>
         <div className="absolute left-0 top-0 origin-top-left" style={{ width: 576, height: 288, transform: `scale(${scale})` }}>
           {spec.texts.filter(t => t.text.trim()).map(t => (

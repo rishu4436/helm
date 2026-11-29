@@ -4,9 +4,7 @@
       "/usr/local/lib/nodejs/node",
       "/workspace/helm/node_modules/.pnpm/@playwright+test@1.65.1/node_modules/@playwright/test/cli.js",
       "test",
-      "e2e/companion.spec.ts",
-      "-g",
-      "vision runs|landing runs"
+      "e2e/mobile.spec.ts"
     ],
     "configFile": "/workspace/helm/apps/companion/playwright.config.ts",
     "rootDir": "/workspace/helm/apps/companion/e2e",
@@ -98,106 +96,575 @@
   },
   "suites": [
     {
-      "title": "companion.spec.ts",
-      "file": "companion.spec.ts",
+      "title": "mobile.spec.ts",
+      "file": "mobile.spec.ts",
       "column": 0,
       "line": 0,
-      "specs": [],
-      "suites": [
+      "specs": [
         {
-          "title": "public",
-          "file": "companion.spec.ts",
-          "line": 16,
-          "column": 6,
-          "specs": [
+          "title": "mobile layout /",
+          "ok": false,
+          "tags": [],
+          "tests": [
             {
-              "title": "landing runs the real G2 controller on labelled sample data: voice → Which account? → review → Cancel default → receipt",
-              "ok": true,
-              "tags": [],
-              "tests": [
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
                 {
-                  "timeout": 120000,
-                  "annotations": [],
-                  "expectedStatus": "passed",
-                  "projectId": "",
-                  "projectName": "",
-                  "results": [
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 2545,
+                  "error": {
+                    "message": "Error: elements overflow the 390px viewport\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoEqual\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // deep equality\u001b[22m\n\n\u001b[32m- Expected  - 1\u001b[39m\n\u001b[31m+ Received  + 7\u001b[39m\n\n\u001b[32m- Array []\u001b[39m\n\u001b[31m+ Array [\u001b[39m\n\u001b[31m+   \"DIV. → 596\",\u001b[39m\n\u001b[31m+   \"DIV.mb-2 flex items-center gap-2 text-[11px] font-semibold track → 596\",\u001b[39m\n\u001b[31m+   \"SPAN.text-graphite-500 → 485\",\u001b[39m\n\u001b[31m+   \"DIV.outline-none focus-visible:ring-2 focus-visible:ring-amber-h → 596\",\u001b[39m\n\u001b[31m+   \"DIV.mt-3 flex flex-wrap items-center gap-2 → 596\",\u001b[39m\n\u001b[31m+ ]\u001b[39m",
+                    "stack": "Error: elements overflow the 390px viewport\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoEqual\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // deep equality\u001b[22m\n\n\u001b[32m- Expected  - 1\u001b[39m\n\u001b[31m+ Received  + 7\u001b[39m\n\n\u001b[32m- Array []\u001b[39m\n\u001b[31m+ Array [\u001b[39m\n\u001b[31m+   \"DIV. → 596\",\u001b[39m\n\u001b[31m+   \"DIV.mb-2 flex items-center gap-2 text-[11px] font-semibold track → 596\",\u001b[39m\n\u001b[31m+   \"SPAN.text-graphite-500 → 485\",\u001b[39m\n\u001b[31m+   \"DIV.outline-none focus-visible:ring-2 focus-visible:ring-amber-h → 596\",\u001b[39m\n\u001b[31m+   \"DIV.mt-3 flex flex-wrap items-center gap-2 → 596\",\u001b[39m\n\u001b[31m+ ]\u001b[39m\n    at /workspace/helm/apps/companion/e2e/mobile.spec.ts:19:70",
+                    "location": {
+                      "file": "/workspace/helm/apps/companion/e2e/mobile.spec.ts",
+                      "column": 70,
+                      "line": 19
+                    },
+                    "snippet": "  17 |     })\n  18 |     await page.screenshot({ path: `${EVIDENCE}mobile${path === '/' ? '-landing' : path.replace(/\\//g, '-')}.png`, fullPage: true })\n> 19 |     expect(over.wide, `elements overflow the ${over.vw}px viewport`).toEqual([])\n     |                                                                      ^\n  20 |     expect(over.scroll).toBeLessThanOrEqual(over.vw + 1)\n  21 |     expect(errs).toEqual([])\n  22 |   })"
+                  },
+                  "errors": [
                     {
-                      "workerIndex": 0,
-                      "parallelIndex": 0,
-                      "status": "passed",
-                      "duration": 1740,
-                      "errors": [],
-                      "stdout": [],
-                      "stderr": [],
-                      "retry": 0,
-                      "startTime": "2026-11-25T06:56:15.038Z",
-                      "annotations": [],
-                      "attachments": []
+                      "location": {
+                        "file": "/workspace/helm/apps/companion/e2e/mobile.spec.ts",
+                        "column": 70,
+                        "line": 19
+                      },
+                      "message": "Error: elements overflow the 390px viewport\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoEqual\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // deep equality\u001b[22m\n\n\u001b[32m- Expected  - 1\u001b[39m\n\u001b[31m+ Received  + 7\u001b[39m\n\n\u001b[32m- Array []\u001b[39m\n\u001b[31m+ Array [\u001b[39m\n\u001b[31m+   \"DIV. → 596\",\u001b[39m\n\u001b[31m+   \"DIV.mb-2 flex items-center gap-2 text-[11px] font-semibold track → 596\",\u001b[39m\n\u001b[31m+   \"SPAN.text-graphite-500 → 485\",\u001b[39m\n\u001b[31m+   \"DIV.outline-none focus-visible:ring-2 focus-visible:ring-amber-h → 596\",\u001b[39m\n\u001b[31m+   \"DIV.mt-3 flex flex-wrap items-center gap-2 → 596\",\u001b[39m\n\u001b[31m+ ]\u001b[39m\n\n  17 |     })\n  18 |     await page.screenshot({ path: `${EVIDENCE}mobile${path === '/' ? '-landing' : path.replace(/\\//g, '-')}.png`, fullPage: true })\n> 19 |     expect(over.wide, `elements overflow the ${over.vw}px viewport`).toEqual([])\n     |                                                                      ^\n  20 |     expect(over.scroll).toBeLessThanOrEqual(over.vw + 1)\n  21 |     expect(errs).toEqual([])\n  22 |   })\n    at /workspace/helm/apps/companion/e2e/mobile.spec.ts:19:70"
                     }
                   ],
-                  "status": "expected"
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-25T07:05:52.603Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/workspace/helm/apps/companion/test-results/mobile-mobile-layout-/error-context.md"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/workspace/helm/apps/companion/e2e/mobile.spec.ts",
+                    "column": 70,
+                    "line": 19
+                  }
                 }
               ],
-              "id": "d84b00394e37adc97eb7-c78da9d8e554d06875f2",
-              "file": "companion.spec.ts",
-              "line": 17,
-              "column": 3
+              "status": "unexpected"
             }
-          ]
+          ],
+          "id": "e79c838550b25e92508e-d9214d516a959e8a278f",
+          "file": "mobile.spec.ts",
+          "line": 9,
+          "column": 3
         },
         {
-          "title": "signed in as the demo user",
-          "file": "companion.spec.ts",
-          "line": 75,
-          "column": 6,
-          "specs": [
+          "title": "mobile layout /dashboard",
+          "ok": false,
+          "tags": [],
+          "tests": [
             {
-              "title": "vision runs the real G2 app on live demo data, read-only",
-              "ok": true,
-              "tags": [],
-              "tests": [
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
                 {
-                  "timeout": 120000,
-                  "annotations": [],
-                  "expectedStatus": "passed",
-                  "projectId": "",
-                  "projectName": "",
-                  "results": [
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 5420,
+                  "error": {
+                    "message": "Error: elements overflow the 390px viewport\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoEqual\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // deep equality\u001b[22m\n\n\u001b[32m- Expected  - 1\u001b[39m\n\u001b[31m+ Received  + 7\u001b[39m\n\n\u001b[32m- Array []\u001b[39m\n\u001b[31m+ Array [\u001b[39m\n\u001b[31m+   \"SECTION.card lg:col-span-2 → 635\",\u001b[39m\n\u001b[31m+   \"DIV.flex items-center gap-3 border-b border-graphite-800 px-5 py → 634\",\u001b[39m\n\u001b[31m+   \"DIV.ml-auto flex gap-2 → 614\",\u001b[39m\n\u001b[31m+   \"A.btn btn-quiet  → 614\",\u001b[39m\n\u001b[31m+   \"DIV. → 634\",\u001b[39m\n\u001b[31m+ ]\u001b[39m",
+                    "stack": "Error: elements overflow the 390px viewport\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoEqual\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // deep equality\u001b[22m\n\n\u001b[32m- Expected  - 1\u001b[39m\n\u001b[31m+ Received  + 7\u001b[39m\n\n\u001b[32m- Array []\u001b[39m\n\u001b[31m+ Array [\u001b[39m\n\u001b[31m+   \"SECTION.card lg:col-span-2 → 635\",\u001b[39m\n\u001b[31m+   \"DIV.flex items-center gap-3 border-b border-graphite-800 px-5 py → 634\",\u001b[39m\n\u001b[31m+   \"DIV.ml-auto flex gap-2 → 614\",\u001b[39m\n\u001b[31m+   \"A.btn btn-quiet  → 614\",\u001b[39m\n\u001b[31m+   \"DIV. → 634\",\u001b[39m\n\u001b[31m+ ]\u001b[39m\n    at /workspace/helm/apps/companion/e2e/mobile.spec.ts:19:70",
+                    "location": {
+                      "file": "/workspace/helm/apps/companion/e2e/mobile.spec.ts",
+                      "column": 70,
+                      "line": 19
+                    },
+                    "snippet": "  17 |     })\n  18 |     await page.screenshot({ path: `${EVIDENCE}mobile${path === '/' ? '-landing' : path.replace(/\\//g, '-')}.png`, fullPage: true })\n> 19 |     expect(over.wide, `elements overflow the ${over.vw}px viewport`).toEqual([])\n     |                                                                      ^\n  20 |     expect(over.scroll).toBeLessThanOrEqual(over.vw + 1)\n  21 |     expect(errs).toEqual([])\n  22 |   })"
+                  },
+                  "errors": [
                     {
-                      "workerIndex": 0,
-                      "parallelIndex": 0,
-                      "status": "passed",
-                      "duration": 4159,
-                      "errors": [],
-                      "stdout": [],
-                      "stderr": [],
-                      "retry": 0,
-                      "startTime": "2026-11-25T06:56:16.882Z",
-                      "annotations": [],
-                      "attachments": []
+                      "location": {
+                        "file": "/workspace/helm/apps/companion/e2e/mobile.spec.ts",
+                        "column": 70,
+                        "line": 19
+                      },
+                      "message": "Error: elements overflow the 390px viewport\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoEqual\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // deep equality\u001b[22m\n\n\u001b[32m- Expected  - 1\u001b[39m\n\u001b[31m+ Received  + 7\u001b[39m\n\n\u001b[32m- Array []\u001b[39m\n\u001b[31m+ Array [\u001b[39m\n\u001b[31m+   \"SECTION.card lg:col-span-2 → 635\",\u001b[39m\n\u001b[31m+   \"DIV.flex items-center gap-3 border-b border-graphite-800 px-5 py → 634\",\u001b[39m\n\u001b[31m+   \"DIV.ml-auto flex gap-2 → 614\",\u001b[39m\n\u001b[31m+   \"A.btn btn-quiet  → 614\",\u001b[39m\n\u001b[31m+   \"DIV. → 634\",\u001b[39m\n\u001b[31m+ ]\u001b[39m\n\n  17 |     })\n  18 |     await page.screenshot({ path: `${EVIDENCE}mobile${path === '/' ? '-landing' : path.replace(/\\//g, '-')}.png`, fullPage: true })\n> 19 |     expect(over.wide, `elements overflow the ${over.vw}px viewport`).toEqual([])\n     |                                                                      ^\n  20 |     expect(over.scroll).toBeLessThanOrEqual(over.vw + 1)\n  21 |     expect(errs).toEqual([])\n  22 |   })\n    at /workspace/helm/apps/companion/e2e/mobile.spec.ts:19:70"
                     }
                   ],
-                  "status": "expected"
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-25T07:05:56.172Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/workspace/helm/apps/companion/test-results/mobile-mobile-layout-dashboard/error-context.md"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/workspace/helm/apps/companion/e2e/mobile.spec.ts",
+                    "column": 70,
+                    "line": 19
+                  }
                 }
               ],
-              "id": "d84b00394e37adc97eb7-27cfdfe40962a1828757",
-              "file": "companion.spec.ts",
-              "line": 200,
-              "column": 3
+              "status": "unexpected"
             }
-          ]
+          ],
+          "id": "e79c838550b25e92508e-23241ca3b0b3a4612431",
+          "file": "mobile.spec.ts",
+          "line": 9,
+          "column": 3
+        },
+        {
+          "title": "mobile layout /portfolio",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 5362,
+                  "error": {
+                    "message": "Error: elements overflow the 390px viewport\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoEqual\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // deep equality\u001b[22m\n\n\u001b[32m- Expected  - 1\u001b[39m\n\u001b[31m+ Received  + 7\u001b[39m\n\n\u001b[32m- Array []\u001b[39m\n\u001b[31m+ Array [\u001b[39m\n\u001b[31m+   \"SECTION.card  → 410\",\u001b[39m\n\u001b[31m+   \"DIV.flex items-center gap-3 border-b border-graphite-800 px-5 py → 409\",\u001b[39m\n\u001b[31m+   \"DIV. → 409\",\u001b[39m\n\u001b[31m+   \"SECTION.card  → 410\",\u001b[39m\n\u001b[31m+   \"DIV.flex items-center gap-3 border-b border-graphite-800 px-5 py → 409\",\u001b[39m\n\u001b[31m+ ]\u001b[39m",
+                    "stack": "Error: elements overflow the 390px viewport\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoEqual\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // deep equality\u001b[22m\n\n\u001b[32m- Expected  - 1\u001b[39m\n\u001b[31m+ Received  + 7\u001b[39m\n\n\u001b[32m- Array []\u001b[39m\n\u001b[31m+ Array [\u001b[39m\n\u001b[31m+   \"SECTION.card  → 410\",\u001b[39m\n\u001b[31m+   \"DIV.flex items-center gap-3 border-b border-graphite-800 px-5 py → 409\",\u001b[39m\n\u001b[31m+   \"DIV. → 409\",\u001b[39m\n\u001b[31m+   \"SECTION.card  → 410\",\u001b[39m\n\u001b[31m+   \"DIV.flex items-center gap-3 border-b border-graphite-800 px-5 py → 409\",\u001b[39m\n\u001b[31m+ ]\u001b[39m\n    at /workspace/helm/apps/companion/e2e/mobile.spec.ts:19:70",
+                    "location": {
+                      "file": "/workspace/helm/apps/companion/e2e/mobile.spec.ts",
+                      "column": 70,
+                      "line": 19
+                    },
+                    "snippet": "  17 |     })\n  18 |     await page.screenshot({ path: `${EVIDENCE}mobile${path === '/' ? '-landing' : path.replace(/\\//g, '-')}.png`, fullPage: true })\n> 19 |     expect(over.wide, `elements overflow the ${over.vw}px viewport`).toEqual([])\n     |                                                                      ^\n  20 |     expect(over.scroll).toBeLessThanOrEqual(over.vw + 1)\n  21 |     expect(errs).toEqual([])\n  22 |   })"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/workspace/helm/apps/companion/e2e/mobile.spec.ts",
+                        "column": 70,
+                        "line": 19
+                      },
+                      "message": "Error: elements overflow the 390px viewport\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoEqual\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // deep equality\u001b[22m\n\n\u001b[32m- Expected  - 1\u001b[39m\n\u001b[31m+ Received  + 7\u001b[39m\n\n\u001b[32m- Array []\u001b[39m\n\u001b[31m+ Array [\u001b[39m\n\u001b[31m+   \"SECTION.card  → 410\",\u001b[39m\n\u001b[31m+   \"DIV.flex items-center gap-3 border-b border-graphite-800 px-5 py → 409\",\u001b[39m\n\u001b[31m+   \"DIV. → 409\",\u001b[39m\n\u001b[31m+   \"SECTION.card  → 410\",\u001b[39m\n\u001b[31m+   \"DIV.flex items-center gap-3 border-b border-graphite-800 px-5 py → 409\",\u001b[39m\n\u001b[31m+ ]\u001b[39m\n\n  17 |     })\n  18 |     await page.screenshot({ path: `${EVIDENCE}mobile${path === '/' ? '-landing' : path.replace(/\\//g, '-')}.png`, fullPage: true })\n> 19 |     expect(over.wide, `elements overflow the ${over.vw}px viewport`).toEqual([])\n     |                                                                      ^\n  20 |     expect(over.scroll).toBeLessThanOrEqual(over.vw + 1)\n  21 |     expect(errs).toEqual([])\n  22 |   })\n    at /workspace/helm/apps/companion/e2e/mobile.spec.ts:19:70"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-25T07:06:02.047Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/workspace/helm/apps/companion/test-results/mobile-mobile-layout-portfolio/error-context.md"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/workspace/helm/apps/companion/e2e/mobile.spec.ts",
+                    "column": 70,
+                    "line": 19
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "e79c838550b25e92508e-9312e9af783f685dc020",
+          "file": "mobile.spec.ts",
+          "line": 9,
+          "column": 3
+        },
+        {
+          "title": "mobile layout /positions",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 3,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4678,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-25T07:06:07.866Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "e79c838550b25e92508e-cc829c401aa3ead80c10",
+          "file": "mobile.spec.ts",
+          "line": 9,
+          "column": 3
+        },
+        {
+          "title": "mobile layout /markets",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 3,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 2653,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBeLessThanOrEqual\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m\n\nExpected: <= \u001b[32m391\u001b[39m\nReceived:    \u001b[31m733\u001b[39m",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBeLessThanOrEqual\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m\n\nExpected: <= \u001b[32m391\u001b[39m\nReceived:    \u001b[31m733\u001b[39m\n    at /workspace/helm/apps/companion/e2e/mobile.spec.ts:20:25",
+                    "location": {
+                      "file": "/workspace/helm/apps/companion/e2e/mobile.spec.ts",
+                      "column": 25,
+                      "line": 20
+                    },
+                    "snippet": "  18 |     await page.screenshot({ path: `${EVIDENCE}mobile${path === '/' ? '-landing' : path.replace(/\\//g, '-')}.png`, fullPage: true })\n  19 |     expect(over.wide, `elements overflow the ${over.vw}px viewport`).toEqual([])\n> 20 |     expect(over.scroll).toBeLessThanOrEqual(over.vw + 1)\n     |                         ^\n  21 |     expect(errs).toEqual([])\n  22 |   })\n  23 | }"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/workspace/helm/apps/companion/e2e/mobile.spec.ts",
+                        "column": 25,
+                        "line": 20
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBeLessThanOrEqual\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m\n\nExpected: <= \u001b[32m391\u001b[39m\nReceived:    \u001b[31m733\u001b[39m\n\n  18 |     await page.screenshot({ path: `${EVIDENCE}mobile${path === '/' ? '-landing' : path.replace(/\\//g, '-')}.png`, fullPage: true })\n  19 |     expect(over.wide, `elements overflow the ${over.vw}px viewport`).toEqual([])\n> 20 |     expect(over.scroll).toBeLessThanOrEqual(over.vw + 1)\n     |                         ^\n  21 |     expect(errs).toEqual([])\n  22 |   })\n  23 | }\n    at /workspace/helm/apps/companion/e2e/mobile.spec.ts:20:25"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-25T07:06:12.634Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/workspace/helm/apps/companion/test-results/mobile-mobile-layout-markets/error-context.md"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/workspace/helm/apps/companion/e2e/mobile.spec.ts",
+                    "column": 25,
+                    "line": 20
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "e79c838550b25e92508e-9138a1c56374cbd4895c",
+          "file": "mobile.spec.ts",
+          "line": 9,
+          "column": 3
+        },
+        {
+          "title": "mobile layout /pulse",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 4,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4691,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-25T07:06:15.652Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "e79c838550b25e92508e-0ac5f08b8f25382f97c3",
+          "file": "mobile.spec.ts",
+          "line": 9,
+          "column": 3
+        },
+        {
+          "title": "mobile layout /vision",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 4,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 3739,
+                  "error": {
+                    "message": "Error: elements overflow the 390px viewport\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoEqual\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // deep equality\u001b[22m\n\n\u001b[32m- Expected  - 1\u001b[39m\n\u001b[31m+ Received  + 7\u001b[39m\n\n\u001b[32m- Array []\u001b[39m\n\u001b[31m+ Array [\u001b[39m\n\u001b[31m+   \"DIV.outline-none focus-visible:ring-2 focus-visible:ring-amber-h → 592\",\u001b[39m\n\u001b[31m+   \"DIV.mt-3 flex flex-wrap items-center gap-2 → 592\",\u001b[39m\n\u001b[31m+   \"SECTION.card  → 592\",\u001b[39m\n\u001b[31m+   \"DIV.flex items-center gap-3 border-b border-graphite-800 px-5 py → 591\",\u001b[39m\n\u001b[31m+   \"DIV.p-5 → 591\",\u001b[39m\n\u001b[31m+ ]\u001b[39m",
+                    "stack": "Error: elements overflow the 390px viewport\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoEqual\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // deep equality\u001b[22m\n\n\u001b[32m- Expected  - 1\u001b[39m\n\u001b[31m+ Received  + 7\u001b[39m\n\n\u001b[32m- Array []\u001b[39m\n\u001b[31m+ Array [\u001b[39m\n\u001b[31m+   \"DIV.outline-none focus-visible:ring-2 focus-visible:ring-amber-h → 592\",\u001b[39m\n\u001b[31m+   \"DIV.mt-3 flex flex-wrap items-center gap-2 → 592\",\u001b[39m\n\u001b[31m+   \"SECTION.card  → 592\",\u001b[39m\n\u001b[31m+   \"DIV.flex items-center gap-3 border-b border-graphite-800 px-5 py → 591\",\u001b[39m\n\u001b[31m+   \"DIV.p-5 → 591\",\u001b[39m\n\u001b[31m+ ]\u001b[39m\n    at /workspace/helm/apps/companion/e2e/mobile.spec.ts:19:70",
+                    "location": {
+                      "file": "/workspace/helm/apps/companion/e2e/mobile.spec.ts",
+                      "column": 70,
+                      "line": 19
+                    },
+                    "snippet": "  17 |     })\n  18 |     await page.screenshot({ path: `${EVIDENCE}mobile${path === '/' ? '-landing' : path.replace(/\\//g, '-')}.png`, fullPage: true })\n> 19 |     expect(over.wide, `elements overflow the ${over.vw}px viewport`).toEqual([])\n     |                                                                      ^\n  20 |     expect(over.scroll).toBeLessThanOrEqual(over.vw + 1)\n  21 |     expect(errs).toEqual([])\n  22 |   })"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/workspace/helm/apps/companion/e2e/mobile.spec.ts",
+                        "column": 70,
+                        "line": 19
+                      },
+                      "message": "Error: elements overflow the 390px viewport\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoEqual\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // deep equality\u001b[22m\n\n\u001b[32m- Expected  - 1\u001b[39m\n\u001b[31m+ Received  + 7\u001b[39m\n\n\u001b[32m- Array []\u001b[39m\n\u001b[31m+ Array [\u001b[39m\n\u001b[31m+   \"DIV.outline-none focus-visible:ring-2 focus-visible:ring-amber-h → 592\",\u001b[39m\n\u001b[31m+   \"DIV.mt-3 flex flex-wrap items-center gap-2 → 592\",\u001b[39m\n\u001b[31m+   \"SECTION.card  → 592\",\u001b[39m\n\u001b[31m+   \"DIV.flex items-center gap-3 border-b border-graphite-800 px-5 py → 591\",\u001b[39m\n\u001b[31m+   \"DIV.p-5 → 591\",\u001b[39m\n\u001b[31m+ ]\u001b[39m\n\n  17 |     })\n  18 |     await page.screenshot({ path: `${EVIDENCE}mobile${path === '/' ? '-landing' : path.replace(/\\//g, '-')}.png`, fullPage: true })\n> 19 |     expect(over.wide, `elements overflow the ${over.vw}px viewport`).toEqual([])\n     |                                                                      ^\n  20 |     expect(over.scroll).toBeLessThanOrEqual(over.vw + 1)\n  21 |     expect(errs).toEqual([])\n  22 |   })\n    at /workspace/helm/apps/companion/e2e/mobile.spec.ts:19:70"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-25T07:06:20.438Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/workspace/helm/apps/companion/test-results/mobile-mobile-layout-vision/error-context.md"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/workspace/helm/apps/companion/e2e/mobile.spec.ts",
+                    "column": 70,
+                    "line": 19
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "e79c838550b25e92508e-4cc963cd6bcd2e8f2555",
+          "file": "mobile.spec.ts",
+          "line": 9,
+          "column": 3
+        },
+        {
+          "title": "mobile layout /connect",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 5,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2220,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-25T07:06:24.529Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "e79c838550b25e92508e-164c435314dcc4ca5c4a",
+          "file": "mobile.spec.ts",
+          "line": 9,
+          "column": 3
+        },
+        {
+          "title": "mobile layout /settings",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 5,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2032,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-25T07:06:26.834Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "e79c838550b25e92508e-ff6f43bed36e2f28f111",
+          "file": "mobile.spec.ts",
+          "line": 9,
+          "column": 3
+        },
+        {
+          "title": "mobile layout /terminal",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 5,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 4172,
+                  "error": {
+                    "message": "Error: elements overflow the 390px viewport\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoEqual\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // deep equality\u001b[22m\n\n\u001b[32m- Expected  - 1\u001b[39m\n\u001b[31m+ Received  + 7\u001b[39m\n\n\u001b[32m- Array []\u001b[39m\n\u001b[31m+ Array [\u001b[39m\n\u001b[31m+   \"FORM.space-y-5 → 601\",\u001b[39m\n\u001b[31m+   \"SECTION.card  → 601\",\u001b[39m\n\u001b[31m+   \"DIV.flex items-center gap-3 border-b border-graphite-800 px-5 py → 600\",\u001b[39m\n\u001b[31m+   \"DIV.p-5 → 600\",\u001b[39m\n\u001b[31m+   \"DIV.grid gap-2 → 580\",\u001b[39m\n\u001b[31m+ ]\u001b[39m",
+                    "stack": "Error: elements overflow the 390px viewport\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoEqual\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // deep equality\u001b[22m\n\n\u001b[32m- Expected  - 1\u001b[39m\n\u001b[31m+ Received  + 7\u001b[39m\n\n\u001b[32m- Array []\u001b[39m\n\u001b[31m+ Array [\u001b[39m\n\u001b[31m+   \"FORM.space-y-5 → 601\",\u001b[39m\n\u001b[31m+   \"SECTION.card  → 601\",\u001b[39m\n\u001b[31m+   \"DIV.flex items-center gap-3 border-b border-graphite-800 px-5 py → 600\",\u001b[39m\n\u001b[31m+   \"DIV.p-5 → 600\",\u001b[39m\n\u001b[31m+   \"DIV.grid gap-2 → 580\",\u001b[39m\n\u001b[31m+ ]\u001b[39m\n    at /workspace/helm/apps/companion/e2e/mobile.spec.ts:19:70",
+                    "location": {
+                      "file": "/workspace/helm/apps/companion/e2e/mobile.spec.ts",
+                      "column": 70,
+                      "line": 19
+                    },
+                    "snippet": "  17 |     })\n  18 |     await page.screenshot({ path: `${EVIDENCE}mobile${path === '/' ? '-landing' : path.replace(/\\//g, '-')}.png`, fullPage: true })\n> 19 |     expect(over.wide, `elements overflow the ${over.vw}px viewport`).toEqual([])\n     |                                                                      ^\n  20 |     expect(over.scroll).toBeLessThanOrEqual(over.vw + 1)\n  21 |     expect(errs).toEqual([])\n  22 |   })"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/workspace/helm/apps/companion/e2e/mobile.spec.ts",
+                        "column": 70,
+                        "line": 19
+                      },
+                      "message": "Error: elements overflow the 390px viewport\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoEqual\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // deep equality\u001b[22m\n\n\u001b[32m- Expected  - 1\u001b[39m\n\u001b[31m+ Received  + 7\u001b[39m\n\n\u001b[32m- Array []\u001b[39m\n\u001b[31m+ Array [\u001b[39m\n\u001b[31m+   \"FORM.space-y-5 → 601\",\u001b[39m\n\u001b[31m+   \"SECTION.card  → 601\",\u001b[39m\n\u001b[31m+   \"DIV.flex items-center gap-3 border-b border-graphite-800 px-5 py → 600\",\u001b[39m\n\u001b[31m+   \"DIV.p-5 → 600\",\u001b[39m\n\u001b[31m+   \"DIV.grid gap-2 → 580\",\u001b[39m\n\u001b[31m+ ]\u001b[39m\n\n  17 |     })\n  18 |     await page.screenshot({ path: `${EVIDENCE}mobile${path === '/' ? '-landing' : path.replace(/\\//g, '-')}.png`, fullPage: true })\n> 19 |     expect(over.wide, `elements overflow the ${over.vw}px viewport`).toEqual([])\n     |                                                                      ^\n  20 |     expect(over.scroll).toBeLessThanOrEqual(over.vw + 1)\n  21 |     expect(errs).toEqual([])\n  22 |   })\n    at /workspace/helm/apps/companion/e2e/mobile.spec.ts:19:70"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-25T07:06:28.876Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/workspace/helm/apps/companion/test-results/mobile-mobile-layout-terminal/error-context.md"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/workspace/helm/apps/companion/e2e/mobile.spec.ts",
+                    "column": 70,
+                    "line": 19
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "e79c838550b25e92508e-d72bf1a2d8edd0b774af",
+          "file": "mobile.spec.ts",
+          "line": 9,
+          "column": 3
+        },
+        {
+          "title": "mobile layout /history",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 6,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2210,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-25T07:06:33.462Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "e79c838550b25e92508e-4ab224b61c105beaa516",
+          "file": "mobile.spec.ts",
+          "line": 9,
+          "column": 3
         }
       ]
     }
   ],
   "errors": [],
   "stats": {
-    "startTime": "2026-11-25T06:56:14.607Z",
-    "duration": 6521.573,
-    "expected": 2,
+    "startTime": "2026-11-25T07:05:52.170Z",
+    "duration": 43642.966,
+    "expected": 5,
     "skipped": 0,
-    "unexpected": 0,
+    "unexpected": 6,
     "flaky": 0
   }
 }
