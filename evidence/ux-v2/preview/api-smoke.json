@@ -2,7 +2,7 @@
   "kind": "automated hosted preview smoke (no human participants)",
   "api": "https://helm-api-ux2-preview.onrender.com",
   "companion": "https://helm-git-feature-helm-ux-v2-rishu4436s-projects.vercel.app",
-  "at": "2026-11-29T04:45:14.793Z",
+  "at": "2026-11-29T05:24:06.301Z",
   "checks": [
     {
       "check": "health",
@@ -32,7 +32,7 @@
     {
       "check": "market snapshot",
       "result": "PASS",
-      "detail": "Binance Demo ticker 59285.11"
+      "detail": "Binance Demo ticker 59469.56"
     },
     {
       "check": "preview (simulated)",

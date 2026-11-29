@@ -28,3 +28,9 @@ Stated plainly; none of these are hidden in the UI.
 - Simulator 0.9.5 rejects a rebuild when a list item is 64 UTF-8 bytes. HELM uses 63, although the docs say 64.
 - Demo venues are slow at times (a preview can take about 10 s on Bybit Demo). The glasses ignore taps while a preview is in flight.
 - Box resets wipe `/tmp`, so `scripts/dev-up.sh` restores the stack. Kill stale servers by PID.
+
+## UX 2.0 preview (29 Nov 2026)
+- Free Render preview API sleeps when idle; once it failed to wake until redeployed. Warm it (`/health`) before use.
+- The Neon preview branch started as a copy of production data; credentials sealed with the production key cannot be opened by the preview API (preview uses its own key). Guests and new connections work normally.
+- Voice through the simulator mic can clip the first word when audio starts as the mic opens; the automated run plays a WAV with 1.2 s leading silence (`tests/fixtures/voice/sim/`).
+- OKX logged-in demo and physical G2 hardware: NOT RUN.
