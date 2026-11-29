@@ -563,6 +563,9 @@ export function askItems(r: AskLite): MenuItem[] {
   if (r.cards.some(k => k.kind === 'preview' && k.data.preview)) out.push({ id: 'review', label: 'Review the prepared order' })
   const d = r.cards.find(k => k.kind === 'agent_draft')
   if (d && d.data.ok !== false) out.push({ id: 'approve', label: 'Approve & start this agent' }, { id: 'draft', label: 'Save agent as draft' })
+  // The assistant only proposes agent control; the user confirms here (Guardian pauses need a second confirm).
+  const ctl = r.cards.find(k => k.kind === 'agent_control')
+  if (ctl && ctl.data.action !== 'edit') { const v = ctl.data.action === 'resume' ? 'Resume' : 'Pause'; out.push({ id: 'agent-control', label: `Confirm: ${v} ${ctl.data.all ? `all (${ctl.data.count ?? '?'})` : String(ctl.data.name ?? 'agent').slice(0, 22)}` }) }
   out.push({ id: 'follow', label: 'Ask a follow-up' }, { id: 'new', label: 'New conversation' }, { id: 'done', label: 'Done' })
   return out
 }

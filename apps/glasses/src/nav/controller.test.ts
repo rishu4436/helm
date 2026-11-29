@@ -406,6 +406,18 @@ describe('controller · HELM Agents on G2', () => {
     expect(s.active).toBe(0)
     for (const sp of r.shown) for (const l of sp.lists ?? []) for (const it of l.items) expect(utf8Len(it)).toBeLessThanOrEqual(63)
   })
+  it('P1-3: Ask HELM can only PROPOSE pausing agents; the user confirms on the glasses (Guardian needs a second confirm)', async () => {
+    const r = rig(); await r.c.start()
+    await r.c.ask({ transcript: 'pause all agents' })
+    expect(r.c.current?.name).toBe('ask-answer')
+    expect((await r.b.agents()).active).toBe(2) // nothing changed by the assistant
+    await r.tap(/^Confirm: Pause all/)
+    expect(r.c.current?.name).toBe('ask-guardian-confirm') // guardian included → explicit second confirm
+    expect((await r.b.agents()).active).toBe(2)
+    await r.tap(/^Pause Guardian/)
+    expect(r.c.current?.name).toBe('agents-paused')
+    expect((await r.b.agents()).active).toBe(0)
+  })
   it('Ask HELM on G2: draft an agent by voice phrase, approve it, follow up, and prepare an order that still needs explicit confirm', async () => {
     const r = rig(); await r.c.start()
     await r.tap(/^Agents/)

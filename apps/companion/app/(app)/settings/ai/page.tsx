@@ -6,13 +6,14 @@ import { ist } from '@/lib/format'
 import { Btn, Card, Field, PageHeader, Pill } from '../../../ui'
 
 interface Prov { id: string; name: string; needsKey: boolean; customUrl: boolean; local: boolean; available: boolean; baseUrl: string | null; suggestedModels: string[]; tools: boolean; stt: boolean; keyHint: string; docs: string }
-interface Cfg { id: string; provider: string; providerName: string; label: string; baseUrl: string | null; model: string; hasKey: boolean; keyHint: string | null; isDefault: boolean; enabled: boolean; sttEnabled: boolean; sttAvailable: boolean; status: string; lastTestAt: string | null; lastError: string | null; limits: { dailyRequests: number; dailyTokens: number; maxTokensPerReply: number }; usageToday: { requests: number; inputTokens: number; outputTokens: number; failures: number } }
+interface Cfg { id: string; provider: string; providerName: string; label: string; baseUrl: string | null; model: string; hasKey: boolean; keyHint: string | null; isDefault: boolean; enabled: boolean; sttEnabled: boolean; sttAvailable: boolean; status: string; lastTestAt: string | null; lastError: string | null; limits: { dailyRequests: number; dailyTokens: number; maxTokensPerReply: number }; usageToday: { requests: number; inputTokens: number; outputTokens: number; failures: number } ; keyBoundTo?: string | null; portfolioAccess?: boolean; fallbackOrder?: number | null; capabilityLevel?: string; capabilities?: { basic?: boolean; tools?: boolean; json?: boolean } | null }
 
 const STEPS = ['Provider', 'Credentials', 'Model', 'Limits', 'Test & save'] as const
 
 export default function AiSettings() {
   const provs = useApi<{ providers: Prov[]; note: string }>('/v1/ai/providers')
   const cfgs = useApi<{ configs: Cfg[] }>('/v1/ai/configs')
+  const fb = useApi<{ fallbackConfigIds: string[] }>('/v1/ai/fallback')
   const [step, setStep] = useState(0)
   const [w, setW] = useState({ provider: '', label: '', baseUrl: '', apiKey: '', model: '', sttEnabled: false, dailyRequests: 200, dailyTokens: 200000, maxTokensPerReply: 600 })
   const [models, setModels] = useState<string[]>([])
@@ -38,7 +39,9 @@ export default function AiSettings() {
       cfgs.reload(); reset()
     } catch (e) { err(e) } finally { setBusy(false) }
   }
-  const act = async (fn: () => Promise<unknown>) => { setBusy(true); setMsg(null); try { await fn() } catch (e) { err(e) } finally { setBusy(false); cfgs.reload() } }
+  const act = async (fn: () => Promise<unknown>) => { setBusy(true); setMsg(null); try { await fn() } catch (e) { err(e) } finally { setBusy(false); cfgs.reload(); fb.reload() } }
+  const fallbackIds = fb.data?.fallbackConfigIds ?? []
+  const setFallback = (ids: string[]) => act(() => api('/v1/ai/fallback', { method: 'PUT', body: { configIds: ids } }))
   const canNext = [!!p && p.available, !p?.needsKey || w.apiKey.length >= 4, !!w.model.trim(), w.dailyRequests > 0, true][step]
 
   return (
@@ -50,6 +53,8 @@ export default function AiSettings() {
           <li>Never shown again, never logged, never sent to the browser or glasses. Only a short hint (e.g. sk-…1a2b) is displayed.</li>
           <li>Custom endpoints are checked against private networks and cloud metadata addresses (SSRF protection), on save and on every call.</li>
           <li>The assistant has no tool that places, confirms or activates anything. Daily request/token limits are enforced before each call.</li>
+          <li>Each key is bound to the endpoint it was entered for. Changing a connection's URL deletes the stored key — you must re-enter it.</li>
+          <li>No automatic fallback: other providers are used only if you opt them in below, and only connections you allow can see portfolio context.</li>
           <li>Delete removes the encrypted key from HELM. If a key may be exposed, also revoke it at your provider.</li>
         </ul>
       </Card>
@@ -66,13 +71,22 @@ export default function AiSettings() {
                 {!c.enabled && <span className="pill border border-graphite-700">disabled</span>}
               </div>
               <div className="mt-1 text-xs text-graphite-400">Key: {c.hasKey ? c.keyHint : 'none (local runtime)'}{c.baseUrl ? ` · ${c.baseUrl}` : ''} · today {c.usageToday.requests}/{c.limits.dailyRequests} requests, {(c.usageToday.inputTokens + c.usageToday.outputTokens).toLocaleString()}/{c.limits.dailyTokens.toLocaleString()} tokens{c.usageToday.failures ? `, ${c.usageToday.failures} failed` : ''}{c.lastTestAt ? ` · tested ${ist(c.lastTestAt)}` : ''}{c.sttEnabled ? ' · speech-to-text on' : ''}</div>
+              <div className="mt-1 text-xs" data-testid="ai-capability">Capability: <b className={c.capabilityLevel === 'FULL' ? 'text-up' : 'text-amber-helm'}>{c.capabilityLevel ?? 'UNTESTED'}</b>
+                {c.capabilities ? ` · reply ${c.capabilities.basic ? '✓' : '✗'} · tools ${c.capabilities.tools ? '✓' : '✗'} · JSON intents ${c.capabilities.json ? '✓' : '✗'}` : ''}
+                {c.capabilityLevel !== 'FULL' && <span className="text-graphite-400"> — answers only; actions use HELM's built-in command parser{c.capabilityLevel === 'UNTESTED' ? ' until you run Test' : ''}.</span>}</div>
+              {c.status === 'NEEDS_KEY' && <div className="mt-1 text-xs text-amber-helm" data-testid="ai-needs-key">The endpoint changed, so the old key was deleted. Re-enter the key for {c.baseUrl}.</div>}
               {c.lastError && <div className="mt-1 text-xs text-down">{c.lastError}</div>}
+              <div className="mt-2 flex flex-wrap gap-4 text-xs">
+                <label className="flex items-center gap-1"><input type="checkbox" checked={!!c.portfolioAccess} onChange={e => act(() => api(`/v1/ai/configs/${c.id}`, { method: 'PUT', body: { portfolioAccess: e.target.checked } }))} data-testid="ai-portfolio" /> Allow portfolio context (balances, positions, orders)</label>
+                {!c.isDefault && <label className="flex items-center gap-1"><input type="checkbox" checked={fallbackIds.includes(c.id)} onChange={e => setFallback(e.target.checked ? [...fallbackIds, c.id] : fallbackIds.filter(x => x !== c.id))} data-testid="ai-fallback" /> Use as fallback if my default fails{fallbackIds.includes(c.id) ? ` (#${fallbackIds.indexOf(c.id) + 1})` : ''}</label>}
+              </div>
               <div className="mt-2 flex flex-wrap gap-2">
-                <Btn busy={busy} onClick={() => act(async () => { const t = await api<{ ok: boolean; latencyMs: number; code?: string; message?: string }>(`/v1/ai/configs/${c.id}/test`, { method: 'POST' }); setMsg(t.ok ? { tone: 'ok', text: `OK in ${t.latencyMs} ms` } : { tone: 'err', text: `${t.code}: ${t.message}` }) })} testId="ai-test">Test</Btn>
+                <Btn busy={busy} onClick={() => act(async () => { const t = await api<{ ok: boolean; latencyMs: number; code?: string; message?: string; capabilityLevel?: string }>(`/v1/ai/configs/${c.id}/test`, { method: 'POST' }); setMsg(t.ok ? { tone: 'ok', text: `OK in ${t.latencyMs} ms · capability ${t.capabilityLevel ?? '—'}` } : { tone: 'err', text: `${t.code}: ${t.message}` }) })} testId="ai-test">Test</Btn>
                 {!c.isDefault && <Btn variant="quiet" onClick={() => act(() => api(`/v1/ai/configs/${c.id}`, { method: 'PUT', body: { isDefault: true } }))}>Make default</Btn>}
                 <Btn variant="quiet" onClick={() => act(() => api(`/v1/ai/configs/${c.id}`, { method: 'PUT', body: { enabled: !c.enabled } }))}>{c.enabled ? 'Disable' : 'Enable'}</Btn>
                 {c.sttAvailable && <Btn variant="quiet" onClick={() => act(() => api(`/v1/ai/configs/${c.id}`, { method: 'PUT', body: { sttEnabled: !c.sttEnabled } }))}>{c.sttEnabled ? 'Speech-to-text off' : 'Use for speech-to-text'}</Btn>}
-                <Btn variant="quiet" onClick={() => { const k = prompt('New API key (replaces the stored one)'); if (k) act(() => api(`/v1/ai/configs/${c.id}`, { method: 'PUT', body: { apiKey: k } })) }}>Rotate key</Btn>
+                <Btn variant="quiet" onClick={() => { const k = prompt(c.status === 'NEEDS_KEY' ? `API key for ${c.baseUrl}` : 'New API key (replaces the stored one)'); if (k) act(() => api(`/v1/ai/configs/${c.id}`, { method: 'PUT', body: { apiKey: k } })) }} testId="ai-rekey">{c.status === 'NEEDS_KEY' ? 'Re-enter key' : 'Rotate key'}</Btn>
+                {c.baseUrl && <Btn variant="quiet" onClick={() => { const u = prompt('New endpoint URL. The stored key will be deleted and must be re-entered.', c.baseUrl ?? ''); if (u && u !== c.baseUrl) act(() => api(`/v1/ai/configs/${c.id}`, { method: 'PUT', body: { baseUrl: u } })) }}>Change URL</Btn>}
                 <Btn variant="quiet" danger onClick={() => { if (confirm('Delete this connection and its encrypted key from HELM?')) act(() => api(`/v1/ai/configs/${c.id}`, { method: 'DELETE' })) }} testId="ai-delete">Delete</Btn>
               </div>
             </div>

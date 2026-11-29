@@ -10,7 +10,7 @@ import { AiError, type ChatMessage, type ChatRequest, type ChatResult, type Tool
 export const SYSTEM_PROMPT = `You are HELM Intelligence, the assistant inside HELM — a trading cockpit for DEMO, paper and simulated crypto accounts.
 Rules you must follow:
 - You can read the user's HELM data only through the provided tools. Never invent balances, prices or positions; call a tool.
-- You can PREPARE a trade preview or an agent DRAFT with tools. You cannot place, confirm or execute orders, activate agents, change risk limits, move or withdraw funds. The user confirms everything in HELM.
+- You can PREPARE a trade preview or an agent DRAFT with tools, and PROPOSE pausing/resuming/editing an agent. You cannot place, confirm or execute orders, activate, pause, resume or edit agents yourself, change risk limits, move or withdraw funds. The user confirms everything in HELM.
 - Never ask for passwords, 2FA codes, recovery phrases, private keys or withdrawal permissions. Real-money trading is disabled.
 - If a request is ambiguous (missing asset, size, side or account), ask one short clarifying question.
 - Keep answers short (max 4 sentences), plain language, and say clearly when something is simulated or a demo.
@@ -29,12 +29,14 @@ export const TOOL_DEFS: ToolDef[] = [
   { name: 'prepare_trade', description: 'PREPARE (not place) a market order preview the user must confirm in HELM.', parameters: obj({ side: { type: 'string', enum: ['BUY', 'SELL'] }, asset: { type: 'string' }, notional_usd: { type: 'number' }, product: { type: 'string', enum: ['spot', 'perp'] }, leverage: { type: 'number' }, stop_pct: { type: 'number' }, account: { type: 'string' } }, ['side', 'asset', 'notional_usd']) },
   { name: 'prepare_protection', description: 'PREPARE a reduce-only protective stop preview for an open position (user confirms).', parameters: obj({ asset: { type: 'string' }, stop_pct: { type: 'number' } }, ['stop_pct']) },
   { name: 'draft_agent', description: `Create a DRAFT HELM agent from a template for the user to review and approve (never activates it). Use this whenever the user asks to watch, monitor, alert, notify or keep an eye on something, or to set up an agent. Templates (category: id{params}): ${TEMPLATES.map(t => `${t.category}:${t.id}{${t.params.map(x => x.key).filter(k => k !== 'timeframe').join(',')}}`).join(', ')}. price_threshold direction is 1 (above) or -1 (below).`, parameters: obj({ name: { type: 'string' }, category: { type: 'string', enum: ['sentinel', 'strategy', 'guardian', 'portfolio'] }, templateId: { type: 'string', enum: TEMPLATES.map(t => t.id) }, params: { type: 'object' }, asset: { type: 'string' }, product: { type: 'string', enum: ['spot', 'perp'] }, timeframe: { type: 'string', enum: ['1m', '5m', '15m', '1h', '4h', '1d'] }, mode: { type: 'string', enum: ['monitor', 'advisory', 'approval', 'simulation'] }, side: { type: 'string', enum: ['BUY', 'SELL'] }, notionalUsd: { type: 'number' }, stopLossPct: { type: 'number' } }, ['category', 'templateId']) },
-  { name: 'pause_agent', description: 'Pause one agent by name, or "all". Pausing only stops monitoring; existing exchange orders and stops are unchanged.', parameters: obj({ agent: { type: 'string' } }, ['agent']) },
+  { name: 'propose_agent_change', description: 'PROPOSE pausing, resuming or editing one agent (by name) or pausing "all". This changes NOTHING: it shows the user a confirmation card; only the user\'s own tap in HELM (companion or glasses) changes the agent.', parameters: obj({ agent: { type: 'string', description: 'agent name or "all"' }, action: { type: 'string', enum: ['pause', 'resume', 'edit'] } }, ['agent', 'action']) },
 ]
+/** Tools a provider WITHOUT portfolio access may use: public market data only (no account, position or agent data). */
+export const MARKET_ONLY_TOOLS = ['get_price']
 /** Names that must never exist as tools (asserted in tests). */
-export const FORBIDDEN_TOOLS = ['confirm_trade', 'execute_order', 'place_order', 'activate_agent', 'withdraw', 'transfer', 'set_limits', 'enable_live_trading']
+export const FORBIDDEN_TOOLS = ['confirm_trade', 'execute_order', 'place_order', 'activate_agent', 'pause_agent', 'resume_agent', 'edit_agent', 'disable_agent', 'withdraw', 'transfer', 'set_limits', 'enable_live_trading']
 
-export interface Card { kind: 'preview' | 'agent_draft' | 'agent_paused' | 'clarify' | 'info'; data: Record<string, unknown> }
+export interface Card { kind: 'preview' | 'agent_draft' | 'agent_control' | 'clarify' | 'info'; data: Record<string, unknown> }
 export interface ToolOutcome { result: unknown; card?: Card }
 export type ToolExec = (name: string, args: Record<string, unknown>) => Promise<ToolOutcome>
 export type ChatFn = (req: ChatRequest) => Promise<ChatResult>
@@ -106,3 +108,37 @@ export function specToPolicy(spec: AgentSpec, accountId: string): Record<string,
 
 export { AiError }
 export const toolCallSummary = (t: ToolCall) => `${t.name}(${Object.keys(t.arguments).join(',')})`
+
+
+// ---------------- Capability probes (connection test) ----------------
+export const PROBE_TOOL: ToolDef = { name: 'helm_probe_echo', description: 'Connection test only. Echo the given value. Has no effect.', parameters: obj({ value: { type: 'string' } }, ['value']) }
+export interface Capabilities { basic: boolean; tools: boolean; json: boolean; level: 'FULL' | 'LIMITED' | 'UNAVAILABLE'; notes: string[] }
+/**
+ * Real capability checks before HELM lets a model drive actions:
+ *  basic — answers a trivial prompt; tools — calls a harmless probe tool with the exact argument;
+ *  json — returns a structured financial intent that parses to the expected PREPARE_TRADE.
+ * The probe tool is never executed. Models that fail tools/json are LIMITED: answers only; actions use the no-LLM parser.
+ */
+export async function probeCapabilities(chatFn: ChatFn, model: string, coerce: (raw: string) => { type: string; [k: string]: unknown }): Promise<Capabilities & { usage: { inputTokens: number; outputTokens: number; calls: number } }> {
+  const usage = { inputTokens: 0, outputTokens: 0, calls: 0 }
+  const add = (r: ChatResult) => { usage.calls++; usage.inputTokens += r.usage.inputTokens; usage.outputTokens += r.usage.outputTokens }
+  const notes: string[] = []
+  const r1 = await chatFn({ model, maxTokens: 20, temperature: 0, messages: [{ role: 'system', content: 'Reply with the single word OK.' }, { role: 'user', content: 'ping' }] })
+  add(r1)
+  const basic = r1.text.trim().length > 0 || r1.toolCalls.length > 0
+  let tools = false, json = false
+  try {
+    const r2 = await chatFn({ model, maxTokens: 80, temperature: 0, tools: [PROBE_TOOL], messages: [{ role: 'system', content: 'You are being tested for tool calling. Call the helm_probe_echo tool exactly once with value "helm-42". Do not answer in text.' }, { role: 'user', content: 'Run the probe.' }] })
+    add(r2)
+    tools = r2.toolCalls.some(t => t.name === PROBE_TOOL.name && String(t.arguments.value ?? '') === 'helm-42')
+    if (!tools) notes.push(r2.toolCalls.length ? 'tool call had the wrong name or arguments' : 'no tool call returned')
+  } catch (e) { if (e instanceof AiError && ['AUTH', 'BUDGET', 'EGRESS_BLOCKED'].includes(e.code)) throw e; notes.push(`tool probe failed: ${(e as Error).message.slice(0, 80)}`) }
+  try {
+    const r3 = await chatFn({ model, json: true, maxTokens: 120, temperature: 0, messages: [{ role: 'system', content: INTENT_PROMPT }, { role: 'user', content: 'buy 50 dollars of ETH' }] })
+    add(r3)
+    const it = coerce(r3.text)
+    json = it.type === 'PREPARE_TRADE' && it.side === 'BUY' && String(it.asset).toUpperCase() === 'ETH' && Number(it.notionalUsd) === 50
+    if (!json) notes.push(`structured intent mismatch (${it.type})`)
+  } catch (e) { if (e instanceof AiError && ['AUTH', 'BUDGET', 'EGRESS_BLOCKED'].includes(e.code)) throw e; notes.push(`JSON probe failed: ${(e as Error).message.slice(0, 80)}`) }
+  return { basic, tools, json, level: !basic ? 'UNAVAILABLE' : tools && json ? 'FULL' : 'LIMITED', notes, usage }
+}

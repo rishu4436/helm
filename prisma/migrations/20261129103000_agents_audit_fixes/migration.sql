@@ -7,3 +7,4 @@ ALTER TABLE "AiProviderConfig" ADD COLUMN "fallbackOrder" INTEGER;
 ALTER TABLE "AiProviderConfig" ADD COLUMN "capabilities" JSONB;
 ALTER TABLE "AiProviderConfig" ADD COLUMN "capabilityLevel" TEXT NOT NULL DEFAULT 'UNTESTED';
 ALTER TABLE "AiUsage" ADD COLUMN "reservedTokens" INTEGER NOT NULL DEFAULT 0;
+UPDATE "AiProviderConfig" SET "portfolioAccess" = "isDefault";

@@ -5,14 +5,14 @@ import { toJsonSafe } from '@helm/portfolio'
 import { listModels } from '@helm/ai-engine'
 import { requireUser, requireUserOrDevice } from '../auth'
 import type { AppCtx } from '../app'
-import { chatTurn, configView, connOf, createConfig, ownedConfig, providerCatalog, resolveBase, revokeConfig, testConfig, updateConfig, usageToday, userStt, type AiCtx } from '../ai/service'
+import { aiEgress, setFallbacks, chatTurn, configView, connOf, createConfig, ownedConfig, providerCatalog, resolveBase, revokeConfig, testConfig, updateConfig, usageToday, userStt, type AiCtx } from '../ai/service'
 import { sttFromEnv } from '@helm/voice-engine'
 import { audit } from '../audit'
 import { activateAgent, createAgent } from '../agents/service'
 
 const Limits = z.object({ dailyRequests: z.number().int().min(1).max(5000), dailyTokens: z.number().int().min(1000).max(5_000_000), maxTokensPerReply: z.number().int().min(64).max(4000) }).partial()
-const NewCfg = z.object({ provider: z.string().max(30), label: z.string().max(60).optional(), baseUrl: z.string().max(300).nullish(), model: z.string().min(1).max(120), apiKey: z.string().min(4).max(400).nullish(), sttEnabled: z.boolean().optional(), limits: Limits.optional() })
-const EditCfg = z.object({ label: z.string().max(60), model: z.string().min(1).max(120), baseUrl: z.string().max(300).nullable(), apiKey: z.string().min(4).max(400), enabled: z.boolean(), isDefault: z.boolean(), sttEnabled: z.boolean(), limits: Limits }).partial()
+const NewCfg = z.object({ provider: z.string().max(30), label: z.string().max(60).optional(), baseUrl: z.string().max(300).nullish(), model: z.string().min(1).max(120), apiKey: z.string().min(4).max(400).nullish(), sttEnabled: z.boolean().optional(), portfolioAccess: z.boolean().optional(), limits: Limits.optional() })
+const EditCfg = z.object({ label: z.string().max(60), model: z.string().min(1).max(120), baseUrl: z.string().max(300).nullable(), apiKey: z.string().min(4).max(400), enabled: z.boolean(), isDefault: z.boolean(), sttEnabled: z.boolean(), portfolioAccess: z.boolean(), limits: Limits }).partial()
 const Chat = z.object({ message: z.string().min(1).max(2000), conversationId: z.string().max(40).nullish(), channel: z.enum(['web', 'g2', 'voice']).optional(), preferAi: z.boolean().optional() })
 
 export const aiRoutes = (ctx: AppCtx): FastifyPluginAsync => async app => {
@@ -39,9 +39,16 @@ export const aiRoutes = (ctx: AppCtx): FastifyPluginAsync => async app => {
     const b = z.object({ provider: z.string().max(30).optional(), baseUrl: z.string().max(300).nullish(), apiKey: z.string().max(400).nullish(), configId: z.string().max(40).optional() }).parse(req.body)
     let conn
     if (b.configId) conn = await connOf(actx, req.userId!, await ownedConfig(prisma, req.userId!, b.configId))
-    else { if (!b.provider) throw Object.assign(new Error('provider required'), { statusCode: 400 }); conn = { provider: b.provider as never, baseUrl: await resolveBase(b.provider, b.baseUrl), apiKey: b.apiKey ?? null } }
+    else { if (!b.provider) throw Object.assign(new Error('provider required'), { statusCode: 400 }); conn = { provider: b.provider as never, baseUrl: await resolveBase(b.provider, b.baseUrl), apiKey: b.apiKey ?? null, fetch: aiEgress(actx) } }
     try { return { models: (await listModels(conn)).slice(0, 200) } } catch { return { models: [], note: 'Could not list models; type the model name.' } }
   })
+
+  // Opt-in fallback policy: an explicit, ordered list. Unlisted connections are never used automatically.
+  app.get('/v1/ai/fallback', { preHandler: user }, async req => {
+    const rows = await prisma.aiProviderConfig.findMany({ where: { userId: req.userId!, revokedAt: null, fallbackOrder: { not: null } }, orderBy: { fallbackOrder: 'asc' }, select: { id: true } })
+    return { fallbackConfigIds: rows.map(r => r.id), note: 'Only your default connection is used unless you opt other connections in here.' }
+  })
+  app.put('/v1/ai/fallback', { preHandler: user, config: ctx.rl(20) }, async req => send(await setFallbacks(actx, req.userId!, z.object({ configIds: z.array(z.string().max(40)).max(8) }).parse(req.body).configIds)))
 
   app.get('/v1/ai/usage', { preHandler: user }, async req => {
     const rows = await prisma.aiUsage.findMany({ where: { userId: req.userId! }, orderBy: { day: 'desc' }, take: 60 })

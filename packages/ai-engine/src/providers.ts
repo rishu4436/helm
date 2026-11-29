@@ -4,6 +4,7 @@
  * Three wire protocols cover the catalog: OpenAI-compatible chat/completions, Anthropic Messages, Gemini generateContent.
  * Keys are passed in per call and never logged; errors are redacted before they leave this module.
  */
+import { readCapped } from './ssrf'
 export type ProviderId =
   | 'openai' | 'anthropic' | 'gemini' | 'xai' | 'qwen' | 'deepseek' | 'groq' | 'mistral' | 'openrouter' | 'together' | 'fireworks'
   | 'compatible' | 'ollama' | 'lmstudio'
@@ -54,7 +55,7 @@ export interface ChatResult { text: string; toolCalls: ToolCall[]; usage: { inpu
 export interface ProviderConn { provider: ProviderId; baseUrl: string; apiKey: string | null; fetch?: typeof fetch }
 
 export class AiError extends Error {
-  constructor(readonly code: 'AUTH' | 'RATE_LIMIT' | 'QUOTA' | 'MODEL' | 'TIMEOUT' | 'NETWORK' | 'BAD_RESPONSE' | 'BLOCKED' | 'UNAVAILABLE', message: string, readonly status?: number) { super(message) }
+  constructor(readonly code: 'AUTH' | 'RATE_LIMIT' | 'QUOTA' | 'MODEL' | 'TIMEOUT' | 'NETWORK' | 'BAD_RESPONSE' | 'BLOCKED' | 'UNAVAILABLE' | 'BUDGET' | 'EGRESS_BLOCKED', message: string, readonly status?: number) { super(message) }
 }
 /** Never let a key (or anything key-shaped) escape in an error message or log line. */
 export function redact(s: string, secrets: Array<string | null | undefined> = []): string {
@@ -71,17 +72,22 @@ const statusErr = (status: number, body: string, key: string | null): AiError =>
   return new AiError('BAD_RESPONSE', `Provider error HTTP ${status}: ${msg}`, status)
 }
 
+function netErr(e: unknown, timeoutMs: number, key: string | null): AiError {
+  const name = (e as Error).name
+  if (name === 'TimeoutError' || name === 'AbortError') return new AiError('TIMEOUT', `The provider did not answer within ${Math.round(timeoutMs / 1000)}s.`)
+  if (name === 'ResponseTooLarge') return new AiError('BAD_RESPONSE', 'The provider response was too large and was discarded.')
+  if (name === 'EgressBlocked') return new AiError('EGRESS_BLOCKED', `Blocked by HELM network policy: ${redact((e as Error).message, [key])}`)
+  return new AiError('NETWORK', `Could not reach the provider: ${redact((e as Error).message, [key])}`)
+}
+
 async function post(conn: ProviderConn, url: string, headers: Record<string, string>, body: unknown, timeoutMs: number): Promise<any> {
   const f = conn.fetch ?? fetch
   let r: Response
   try {
     r = await f(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs), redirect: 'error' })
-  } catch (e) {
-    const name = (e as Error).name
-    if (name === 'TimeoutError' || name === 'AbortError') throw new AiError('TIMEOUT', `The provider did not answer within ${Math.round(timeoutMs / 1000)}s.`)
-    throw new AiError('NETWORK', `Could not reach the provider: ${redact((e as Error).message, [conn.apiKey])}`)
-  }
-  const text = await r.text()
+  } catch (e) { throw netErr(e, timeoutMs, conn.apiKey) }
+  let text: string
+  try { text = await readCapped(r) } catch (e) { throw netErr(e, timeoutMs, conn.apiKey) }
   if (!r.ok) throw statusErr(r.status, text, conn.apiKey)
   try { return JSON.parse(text) } catch { throw new AiError('BAD_RESPONSE', 'The provider returned a non-JSON response.') }
 }
@@ -182,8 +188,9 @@ export async function listModels(conn: ProviderConn, timeoutMs = 10_000): Promis
     : info.protocol === 'gemini' ? [`${base}/models`, { 'x-goog-api-key': conn.apiKey ?? '' }]
     : [`${base}/models`, conn.apiKey ? { authorization: `Bearer ${conn.apiKey}` } : {}]
   let r: Response
-  try { r = await f(url, { headers, signal: AbortSignal.timeout(timeoutMs), redirect: 'error' }) } catch (e) { throw new AiError('NETWORK', `Could not reach the provider: ${redact((e as Error).message, [conn.apiKey])}`) }
-  const text = await r.text()
+  try { r = await f(url, { headers, signal: AbortSignal.timeout(timeoutMs), redirect: 'error' }) } catch (e) { throw netErr(e, timeoutMs, conn.apiKey) }
+  let text: string
+  try { text = await readCapped(r) } catch (e) { throw netErr(e, timeoutMs, conn.apiKey) }
   if (!r.ok) throw statusErr(r.status, text, conn.apiKey)
   let j: any; try { j = JSON.parse(text) } catch { return [] }
   const rows: any[] = j.data ?? j.models ?? []

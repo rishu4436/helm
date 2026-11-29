@@ -27,7 +27,7 @@ export interface AgentSummary {
   riskEvents: Array<{ agentName: string; kind: string; message: string; at: string }>
 }
 /** Ask HELM (G2 conversation). The server prepares previews / drafts only; G2 shows text + the next safe step. */
-export interface AskCard { kind: 'preview' | 'agent_draft' | 'agent_paused' | 'clarify' | 'info'; data: Record<string, any> }
+export interface AskCard { kind: 'preview' | 'agent_draft' | 'agent_control' | 'clarify' | 'info'; data: Record<string, any> }
 export interface AskResult { conversationId: string | null; transcript?: string; text: string; cards: AskCard[]; engine: string; provider: string | null; model: string | null; fallback: string | null; needsTyping?: boolean; message?: string }
 /** Everything the controller needs from HELM. The G2 app implements it over HTTP; the landing demo and onboarding practice implement it locally. */
 export interface HelmBackend {

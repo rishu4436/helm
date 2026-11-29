@@ -7,7 +7,7 @@ import { recordPcm16 } from '@/lib/audio'
 import { Btn, Card, PageHeader } from '../../ui'
 import { PreviewPanel } from '../../trade-flow'
 
-type CardT = { kind: 'preview' | 'agent_draft' | 'agent_paused' | 'clarify' | 'info'; data: Record<string, any> }
+type CardT = { kind: 'preview' | 'agent_draft' | 'agent_control' | 'agent_paused' | 'clarify' | 'info'; data: Record<string, any> }
 interface Msg { id?: string; role: 'user' | 'assistant'; content: string; cards?: CardT[] | null; engine?: string; provider?: string | null; model?: string | null; fallback?: string | null }
 interface Turn { conversationId: string; text: string; cards: CardT[]; engine: string; provider: string | null; model: string | null; fallback: string | null; transcript?: string; needsTyping?: boolean; message?: string }
 
@@ -88,6 +88,7 @@ function CardView({ c, onSaved }: { c: CardT; onSaved: (t: string) => void }) {
   const [done, setDone] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
+  const [ack, setAck] = useState(false)
   if (c.kind === 'preview') {
     if (done) return <div className="text-xs text-graphite-400">Preview closed.</div>
     return <div className="rounded-lg border border-amber-helm/30 p-2" data-testid="ask-preview"><div className="mb-1 text-xs text-amber-helm">Prepared by Ask HELM — review it. Nothing is sent until you confirm.</div><PreviewPanel preview={c.data.preview} onDiscard={() => setDone(true)} testId="ask-preview-panel" /></div>
@@ -119,6 +120,34 @@ function CardView({ c, onSaved }: { c: CardT; onSaved: (t: string) => void }) {
     )
   }
   if (c.kind === 'clarify') return <div className="rounded-lg border border-graphite-700 p-2 text-sm">{c.data.question} {(c.data.options ?? []).map((o: { id: string; alias: string }) => <span key={o.id} className="pill ml-1 border border-graphite-700">{o.alias}</span>)}</div>
+  if (c.kind === 'agent_control') {
+    // The assistant only PROPOSES. This button is the user's explicit confirmation; it calls the normal agent route.
+    const d = c.data
+    const verb = d.action === 'resume' ? 'Resume' : d.action === 'edit' ? 'Edit' : 'Pause'
+    const run = async () => {
+      setBusy(true); setErr(null)
+      try {
+        if (d.all) { const r = await api<{ paused: number }>('/v1/agents/pause-all', { method: 'POST', body: {} }); onSaved(`Paused ${r.paused} agent(s). Existing exchange orders and stops were not changed.`) }
+        else { await api(`/v1/agents/${d.id}/${d.action === 'resume' ? 'resume' : 'pause'}`, { method: 'POST', body: {} }); onSaved(`${verb}d “${d.name}”.${d.action === 'pause' ? ' Existing exchange orders and stops were not changed.' : ''}`) }
+        setDone(true)
+      } catch (e) { setErr(e instanceof ApiError ? e.message : 'Failed') } finally { setBusy(false) }
+    }
+    return (
+      <div className="rounded-lg border border-amber-helm/40 p-3 text-sm" data-testid="ask-agent-control">
+        <div><b>{verb} {d.all ? `all active agents (${d.count})` : `“${d.name}”`}?</b> <span className="text-xs text-graphite-400">Proposed by the assistant — nothing has changed yet.</span></div>
+        {d.warning && <div className="mt-1 text-xs text-amber-helm" data-testid="ask-agent-control-warning">⚠ {d.warning}</div>}
+        {!done && d.action === 'edit' && <Link className="btn mt-2 inline-block" href={`/agents/${d.id}`}>Open agent to edit</Link>}
+        {!done && d.action !== 'edit' && <div className="mt-2 space-y-2">
+          {d.guardian && d.action === 'pause' && <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} data-testid="ask-agent-control-ack" /> I understand portfolio-protection monitoring will stop.</label>}
+          <div className="flex gap-2">
+            <Btn variant="amber" busy={busy} disabled={d.guardian && d.action === 'pause' && !ack} onClick={run} testId="ask-agent-control-confirm">Confirm {verb.toLowerCase()}</Btn>
+            <Btn variant="quiet" onClick={() => setDone(true)}>Cancel</Btn>
+          </div>
+        </div>}
+        {err && <div className="text-xs text-down">{err}</div>}
+      </div>
+    )
+  }
   if (c.kind === 'agent_paused') return <div className="rounded-lg border border-graphite-700 p-2 text-xs text-graphite-300">{c.data.note}</div>
   if (c.kind === 'info' && c.data.title === 'Portfolio') return <div className="rounded-lg border border-graphite-700 p-2 text-xs"><b>Net ${c.data.netLiquidationUsd}</b> · uPnL ${c.data.unrealizedPnlUsd} · {(c.data.accounts ?? []).map((a: { alias: string; valueUsd: string }) => `${a.alias} $${a.valueUsd}`).join(' · ')}</div>
   return <pre className="max-h-40 overflow-auto rounded bg-graphite-950 p-2 text-[11px]">{JSON.stringify(c.data, null, 1)}</pre>

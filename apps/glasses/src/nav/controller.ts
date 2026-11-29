@@ -1097,6 +1097,19 @@ export class Controller {
           this.log(`ask agent ${it.id === 'approve' ? 'approved' : 'saved as draft'}: ${d.name}`)
           return this.replace(this.infoView('ask-agent-saved', it.id === 'approve' ? 'AGENT STARTED' : 'AGENT SAVED', '', it.id === 'approve' ? `${String(d.name).slice(0, 40)}\nruns on the HELM server 24/7.\nIt only alerts or prepares: every\norder still needs your confirmation.` : `${String(d.name).slice(0, 40)}\nsaved as a draft. Approve it in\nAgent Studio when ready.`, [{ id: 'agents', label: 'Open Agents' }, { id: 'back', label: 'Back' }], x => (x.id === 'agents' ? this.openAgents('replace') : this.back())))
         }
+        if (it.id === 'agent-control') {
+          const d = r.cards.find(c => c.kind === 'agent_control')!.data
+          const run = async (): Promise<unknown> => {
+            try {
+              if (d.all) { const n = await this.backend.pauseAllAgents(); this.log(`ask: user confirmed pause all (${n})`); return this.replace(this.infoView('agents-paused', 'AGENTS PAUSED', `${n}`, `${n} agent(s) paused.\nExisting exchange orders and stops\nwere not changed.`, [{ id: 'back', label: 'Back' }])) }
+              await this.backend.agentAction(String(d.id), d.action === 'resume' ? 'resume' : 'pause')
+              this.log(`ask: user confirmed ${d.action} ${d.id}`)
+              return this.replace(this.infoView('ask-agent-control', d.action === 'resume' ? 'AGENT RESUMED' : 'AGENT PAUSED', '', `${String(d.name ?? '').slice(0, 40)}\n${d.action === 'resume' ? 'is running again.' : 'paused. Existing exchange orders\nand stops were not changed.'}`, [{ id: 'back', label: 'Back' }]))
+            } catch (e) { return this.push(this.recoveryView('AGENT', `${(e as Error).message}`.slice(0, 80), [{ id: 'back', label: 'Back' }])) }
+          }
+          if (d.guardian && d.action === 'pause') return this.push(this.infoView('ask-guardian-confirm', 'PAUSE GUARDIAN?', 'confirm', 'Portfolio-protection monitoring\nwill stop. Exchange stops stay.\nTap Pause to confirm.', [{ id: 'yes', label: 'Pause Guardian' }, { id: 'back', label: 'Cancel' }], x => (x.id === 'yes' ? run() : this.back())))
+          return run()
+        }
         if (it.id === 'follow') return this.askListen()
         if (it.id === 'new') { this.askConv = { id: null, at: 0 }; return this.askListen() }
         return this.back()

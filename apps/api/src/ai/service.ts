@@ -4,6 +4,7 @@
  * it has no tool that executes, activates, withdraws or changes limits. Every execution still needs the normal
  * preview → explicit confirm path. With no AI configured (or on any AI failure) HELM falls back to deterministic parsing.
  */
+import { randomBytes } from 'node:crypto'
 import type { Prisma, PrismaClient, AiProviderConfig } from '@prisma/client'
 import { seal, unseal, type SealedSecret } from '@helm/security'
 import { toJsonSafe } from '@helm/portfolio'
@@ -12,6 +13,7 @@ import { parseIntent, resolveAccount, HttpWhisperSTT, type SpeechToText } from '
 import type { ProviderId as VenueId, TradeIntent } from '@helm/shared'
 import {
   AiError, PROVIDERS, providerInfo, chat, checkEndpoint, redact, runAssistant, llmIntent, coerceIntent, deterministicIntent, safetyRefusal,
+  pinnedFetch, probeCapabilities, TOOL_DEFS, MARKET_ONLY_TOOLS, type ChatRequest, type ChatResult,
   specToPolicy, AgentSpecSchema, type ChatMessage, type ProviderConn, type Card, type ToolOutcome, type HelmIntent, type AgentSpec,
 } from '@helm/ai-engine'
 import type { AdapterFactory } from '../registry'
@@ -20,12 +22,14 @@ import { listAccounts, type LoadedAccount } from '../engine/accounts'
 import { snapshot, instrumentIdFor } from '../engine/market'
 import { previewTrade, previewProtectExisting } from '../engine/trade'
 import { resolvable } from '../routes/engine'
-import { agentView, checkPolicy, pauseAgent, pauseAll, resumeAgent, httpErr } from '../agents/service'
+import { agentView, checkPolicy, httpErr } from '../agents/service'
 import { audit } from '../audit'
 
 export interface AiCtx { prisma: PrismaClient; key: Buffer; adapters: AdapterFactory; env?: NodeJS.ProcessEnv; fetch?: typeof fetch }
 
-const aad = (userId: string, id: string) => `ai:${userId}:${id}`
+/** AES-GCM AAD: binds a sealed key to the user, the connection and (when known) the exact origin it was authorised for. */
+const aad = (userId: string, id: string, origin: string | null = null) => (origin ? `ai:${userId}:${id}:${origin}` : `ai:${userId}:${id}`)
+export const originOf = (u: string) => new URL(u).origin
 const today = (d = new Date()) => d.toISOString().slice(0, 10)
 const hintOf = (k: string) => (k.length <= 8 ? '••••' : `${k.slice(0, 3)}…${k.slice(-4)}`)
 /** Self-hosted HELM may call localhost / LAN runtimes (Ollama, LM Studio). Hosted HELM never does. */
@@ -36,7 +40,8 @@ export function configView(c: AiProviderConfig, usage?: { requests: number; inpu
   return {
     id: c.id, provider: c.provider, providerName: info?.name ?? c.provider, label: c.label, baseUrl: c.baseUrl, model: c.model,
     hasKey: !!c.sealedKey, keyHint: c.keyHint, isDefault: c.isDefault, enabled: c.enabled, sttEnabled: c.sttEnabled, sttAvailable: !!info?.stt,
-    status: c.status, lastTestAt: c.lastTestAt, lastError: c.lastError,
+    status: c.status, lastTestAt: c.lastTestAt, lastError: c.lastError, keyBoundTo: c.keyOrigin,
+    portfolioAccess: c.portfolioAccess, fallbackOrder: c.fallbackOrder, capabilityLevel: c.capabilityLevel, capabilities: c.capabilities ?? null,
     limits: { dailyRequests: c.dailyRequestLimit, dailyTokens: c.dailyTokenLimit, maxTokensPerReply: c.maxTokensPerReply },
     usageToday: usage ?? { requests: 0, inputTokens: 0, outputTokens: 0, failures: 0 }, createdAt: c.createdAt,
   }
@@ -57,16 +62,26 @@ export async function resolveBase(provider: string, baseUrl: string | null | und
   return raw
 }
 
+/** Outbound client for AI endpoints: validated + pinned DNS at connect time, no redirects, capped responses. */
+export const aiEgress = (ctx: Pick<AiCtx, 'fetch' | 'env'>) => ctx.fetch ?? pinnedFetch({ allowLocal: allowLocal(ctx.env) })
+
 export async function connOf(ctx: AiCtx, userId: string, c: AiProviderConfig): Promise<ProviderConn> {
   const info = providerInfo(c.provider)
   if (!info) throw new AiError('MODEL', 'Unknown provider')
-  // Re-check custom endpoints on every use (DNS can change after save: rebinding).
+  // Save-time style re-check (fast fail); the real protection is the pinned connection in aiEgress().
   const baseUrl = info.customUrl ? await resolveBase(c.provider, c.baseUrl, ctx.env) : info.baseUrl!
-  const apiKey = c.sealedKey ? unseal(ctx.key, c.sealedKey as unknown as SealedSecret, aad(userId, c.id)) : null
-  return { provider: c.provider as ProviderConn['provider'], baseUrl, apiKey, fetch: ctx.fetch }
+  let apiKey: string | null = null
+  if (c.sealedKey) {
+    const origin = originOf(baseUrl)
+    // A key is only ever sent to the origin it was entered for. Legacy (unbound) keys are accepted only for providers
+    // with a fixed, HELM-defined endpoint; custom endpoints need the key re-entered.
+    if (c.keyOrigin ? c.keyOrigin !== origin : info.customUrl) throw new AiError('AUTH', 'This key is not authorised for the current endpoint. Re-enter the API key for this connection.')
+    apiKey = unseal(ctx.key, c.sealedKey as unknown as SealedSecret, aad(userId, c.id, c.keyOrigin))
+  }
+  return { provider: c.provider as ProviderConn['provider'], baseUrl, apiKey, fetch: aiEgress(ctx) }
 }
 
-export async function createConfig(ctx: AiCtx, userId: string, b: { provider: string; label?: string; baseUrl?: string | null; model: string; apiKey?: string | null; sttEnabled?: boolean; limits?: { dailyRequests?: number; dailyTokens?: number; maxTokensPerReply?: number } }) {
+export async function createConfig(ctx: AiCtx, userId: string, b: { provider: string; label?: string; baseUrl?: string | null; model: string; apiKey?: string | null; sttEnabled?: boolean; portfolioAccess?: boolean; limits?: { dailyRequests?: number; dailyTokens?: number; maxTokensPerReply?: number } }) {
   const info = providerInfo(b.provider)
   if (!info) throw httpErr(400, 'AI_PROVIDER', 'Unknown AI provider')
   if (info.needsKey && !b.apiKey) throw httpErr(400, 'AI_KEY_REQUIRED', `${info.name} needs your own API key`)
@@ -76,9 +91,11 @@ export async function createConfig(ctx: AiCtx, userId: string, b: { provider: st
   const c = await ctx.prisma.aiProviderConfig.create({ data: {
     userId, provider: b.provider, label: (b.label?.trim() || info.name).slice(0, 60), baseUrl: info.customUrl ? baseUrl : null, model: b.model.trim().slice(0, 120),
     isDefault: count === 0, sttEnabled: !!b.sttEnabled && !!info.stt,
+    // Only the user's first (default) connection may see portfolio context by default; others must be authorised explicitly.
+    portfolioAccess: b.portfolioAccess ?? count === 0,
     dailyRequestLimit: b.limits?.dailyRequests ?? 200, dailyTokenLimit: b.limits?.dailyTokens ?? 200_000, maxTokensPerReply: b.limits?.maxTokensPerReply ?? 600,
   } })
-  if (b.apiKey) await ctx.prisma.aiProviderConfig.update({ where: { id: c.id }, data: { sealedKey: seal(ctx.key, b.apiKey.trim(), aad(userId, c.id)) as unknown as Prisma.InputJsonValue, keyHint: hintOf(b.apiKey.trim()) } })
+  if (b.apiKey) { const origin = originOf(baseUrl); await ctx.prisma.aiProviderConfig.update({ where: { id: c.id }, data: { sealedKey: seal(ctx.key, b.apiKey.trim(), aad(userId, c.id, origin)) as unknown as Prisma.InputJsonValue, keyHint: hintOf(b.apiKey.trim()), keyOrigin: origin } }) }
   await audit(ctx.prisma, { userId, actor: 'user', action: 'ai.config.created', subject: c.id, detail: { provider: b.provider, model: c.model } })
   return ctx.prisma.aiProviderConfig.findUniqueOrThrow({ where: { id: c.id } })
 }
@@ -89,14 +106,31 @@ export async function ownedConfig(prisma: PrismaClient, userId: string, id: stri
   return c
 }
 
-export async function updateConfig(ctx: AiCtx, userId: string, id: string, b: { label?: string; model?: string; baseUrl?: string | null; apiKey?: string | null; enabled?: boolean; isDefault?: boolean; sttEnabled?: boolean; limits?: { dailyRequests?: number; dailyTokens?: number; maxTokensPerReply?: number } }) {
+export async function updateConfig(ctx: AiCtx, userId: string, id: string, b: { label?: string; model?: string; baseUrl?: string | null; apiKey?: string | null; enabled?: boolean; isDefault?: boolean; sttEnabled?: boolean; portfolioAccess?: boolean; limits?: { dailyRequests?: number; dailyTokens?: number; maxTokensPerReply?: number } }) {
   const c = await ownedConfig(ctx.prisma, userId, id)
   const info = providerInfo(c.provider)!
   const data: Prisma.AiProviderConfigUpdateInput = {}
   if (b.label !== undefined) data.label = b.label.trim().slice(0, 60) || info.name
   if (b.model !== undefined) data.model = b.model.trim().slice(0, 120)
-  if (b.baseUrl !== undefined && info.customUrl) data.baseUrl = await resolveBase(c.provider, b.baseUrl, ctx.env)
-  if (b.apiKey) { data.sealedKey = seal(ctx.key, b.apiKey.trim(), aad(userId, c.id)) as unknown as Prisma.InputJsonValue; data.keyHint = hintOf(b.apiKey.trim()); data.status = 'UNTESTED'; data.lastError = null }
+  let base = info.customUrl ? (c.baseUrl ?? info.baseUrl!) : info.baseUrl!
+  let destinationChanged = false
+  if (b.baseUrl !== undefined && info.customUrl) {
+    const next = await resolveBase(c.provider, b.baseUrl, ctx.env)
+    destinationChanged = next !== c.baseUrl
+    data.baseUrl = next; base = next
+  }
+  if (b.apiKey) {
+    const origin = originOf(base)
+    data.sealedKey = seal(ctx.key, b.apiKey.trim(), aad(userId, c.id, origin)) as unknown as Prisma.InputJsonValue; data.keyHint = hintOf(b.apiKey.trim()); data.keyOrigin = origin
+    data.status = 'UNTESTED'; data.lastError = null; data.capabilityLevel = 'UNTESTED'; data.capabilities = null as unknown as Prisma.InputJsonValue
+  } else if (destinationChanged) {
+    // New destination → the old secret is wiped; the user must re-enter a key authorised for the new endpoint.
+    data.sealedKey = null as unknown as Prisma.InputJsonValue; data.keyHint = null; data.keyOrigin = null
+    data.status = c.sealedKey || info.needsKey ? 'NEEDS_KEY' : 'UNTESTED'; data.lastError = c.sealedKey ? 'Endpoint changed: the stored key was deleted. Re-enter the API key for the new endpoint.' : null
+    data.capabilityLevel = 'UNTESTED'; data.capabilities = null as unknown as Prisma.InputJsonValue
+  }
+  if (b.model !== undefined && b.model.trim() !== c.model) { data.capabilityLevel = 'UNTESTED'; data.capabilities = null as unknown as Prisma.InputJsonValue }
+  if (b.portfolioAccess !== undefined) data.portfolioAccess = b.portfolioAccess
   if (b.enabled !== undefined) data.enabled = b.enabled
   if (b.sttEnabled !== undefined) data.sttEnabled = b.sttEnabled && !!info.stt
   if (b.limits?.dailyRequests !== undefined) data.dailyRequestLimit = b.limits.dailyRequests
@@ -105,14 +139,14 @@ export async function updateConfig(ctx: AiCtx, userId: string, id: string, b: { 
   if (b.isDefault) await ctx.prisma.aiProviderConfig.updateMany({ where: { userId, NOT: { id } }, data: { isDefault: false } })
   if (b.isDefault !== undefined) data.isDefault = b.isDefault
   const out = await ctx.prisma.aiProviderConfig.update({ where: { id }, data })
-  await audit(ctx.prisma, { userId, actor: 'user', action: 'ai.config.updated', subject: id, detail: { fields: Object.keys(b).filter(k => k !== 'apiKey'), keyRotated: !!b.apiKey } })
+  await audit(ctx.prisma, { userId, actor: 'user', action: 'ai.config.updated', subject: id, detail: { fields: Object.keys(b).filter(k => k !== 'apiKey'), keyRotated: !!b.apiKey, keyCleared: destinationChanged && !b.apiKey && !!c.sealedKey } })
   return out
 }
 
 /** Revoke: the sealed key is wiped (not just hidden). */
 export async function revokeConfig(ctx: AiCtx, userId: string, id: string) {
   const c = await ownedConfig(ctx.prisma, userId, id)
-  await ctx.prisma.aiProviderConfig.update({ where: { id: c.id }, data: { sealedKey: null as unknown as Prisma.InputJsonValue, keyHint: null, revokedAt: new Date(), enabled: false, isDefault: false } })
+  await ctx.prisma.aiProviderConfig.update({ where: { id: c.id }, data: { sealedKey: null as unknown as Prisma.InputJsonValue, keyHint: null, keyOrigin: null, revokedAt: new Date(), enabled: false, isDefault: false, fallbackOrder: null } })
   if (c.isDefault) {
     const next = await ctx.prisma.aiProviderConfig.findFirst({ where: { userId, revokedAt: null, enabled: true }, orderBy: { createdAt: 'asc' } })
     if (next) await ctx.prisma.aiProviderConfig.update({ where: { id: next.id }, data: { isDefault: true } })
@@ -128,14 +162,16 @@ export async function testConfig(ctx: AiCtx, userId: string, id: string) {
   let conn: ProviderConn | null = null
   try {
     conn = await connOf(ctx, userId, c)
-    const r = await chat(conn, { model: c.model, maxTokens: 20, temperature: 0, timeoutMs: 45_000, messages: [{ role: 'system', content: 'Reply with the single word OK.' }, { role: 'user', content: 'ping' }] })
-    await ctx.prisma.aiProviderConfig.update({ where: { id }, data: { status: 'OK', lastTestAt: new Date(), lastError: null } })
-    await bumpUsage(ctx.prisma, userId, c.id, r.usage, false)
-    return { ok: true, latencyMs: Date.now() - started, model: r.model, reply: r.text.slice(0, 40) }
+    const cc = conn
+    const caps = await probeCapabilities(meteredChat(ctx, userId, c, req => chat(cc, { ...req, timeoutMs: 45_000 })), c.model, coerceIntent)
+    if (!caps.basic) throw new AiError('BAD_RESPONSE', 'The model returned an empty answer')
+    await ctx.prisma.aiProviderConfig.update({ where: { id }, data: { status: 'OK', lastTestAt: new Date(), lastError: null, capabilityLevel: caps.level, capabilities: toJsonSafe({ basic: caps.basic, tools: caps.tools, json: caps.json, notes: caps.notes, at: new Date().toISOString() }) as Prisma.InputJsonValue } })
+    return { ok: true, latencyMs: Date.now() - started, model: c.model, capabilityLevel: caps.level, capabilities: { basic: caps.basic, tools: caps.tools, json: caps.json }, notes: caps.notes,
+      message: caps.level === 'FULL' ? 'Basic reply, tool calling and structured intents all passed.' : 'Connected, but this model failed the tool-calling and/or structured-intent probe: HELM will use it for answers only and handle actions with the structured (no-AI) parser.' }
   } catch (e) {
     const code = e instanceof AiError ? e.code : (e as { helm?: { code: string } }).helm?.code ?? 'ERROR'
     const message = (e as { helm?: { message: string } }).helm?.message ?? safeMsg(e, conn?.apiKey)
-    await ctx.prisma.aiProviderConfig.update({ where: { id }, data: { status: code === 'AUTH' ? 'INVALID_KEY' : 'ERROR', lastTestAt: new Date(), lastError: `${code}: ${message}`.slice(0, 300) } })
+    await ctx.prisma.aiProviderConfig.update({ where: { id }, data: { status: code === 'AUTH' ? 'INVALID_KEY' : code === 'BUDGET' ? c.status : 'ERROR', lastTestAt: new Date(), lastError: `${code}: ${message}`.slice(0, 300) } })
     return { ok: false, latencyMs: Date.now() - started, code, message }
   }
 }
@@ -148,22 +184,74 @@ async function bumpUsage(prisma: PrismaClient, userId: string, configId: string,
   })
 }
 
+// ---------------- Hard budget: reserve before EVERY provider request, reconcile after ----------------
+/** Conservative token estimate for one request: prompt (+tools) at ~3 chars/token plus the full reply allowance. */
+export const estimateTokens = (req: Pick<ChatRequest, 'messages' | 'tools' | 'maxTokens'>) => Math.ceil(JSON.stringify(req.messages).length / 3) + (req.tools?.length ? Math.ceil(JSON.stringify(req.tools).length / 3) : 0) + (req.maxTokens ?? 800)
+
+/**
+ * Atomic reservation: one conditional UPDATE (row-locked by Postgres) increments the request count and reserves the
+ * estimated tokens only if BOTH daily limits still hold. Concurrent requests serialize on the row; none can overshoot.
+ */
+export async function reserveBudget(prisma: PrismaClient, userId: string, c: Pick<AiProviderConfig, 'id' | 'dailyRequestLimit' | 'dailyTokenLimit'>, est: number): Promise<boolean> {
+  const day = today()
+  await prisma.$executeRaw`INSERT INTO "AiUsage" (id, "userId", "configId", day) VALUES (${`u${randomBytes(12).toString('hex')}`}, ${userId}, ${c.id}, ${day}) ON CONFLICT ("userId", "configId", day) DO NOTHING`
+  const n = await prisma.$executeRaw`UPDATE "AiUsage" SET requests = requests + 1, "reservedTokens" = "reservedTokens" + ${est}
+    WHERE "userId" = ${userId} AND "configId" = ${c.id} AND day = ${day}
+      AND requests + 1 <= ${c.dailyRequestLimit} AND "inputTokens" + "outputTokens" + "reservedTokens" + ${est} <= ${c.dailyTokenLimit}`
+  return n === 1
+}
+async function settleBudget(prisma: PrismaClient, userId: string, configId: string, est: number, used: { inputTokens: number; outputTokens: number } | null, day: string) {
+  await prisma.$executeRaw`UPDATE "AiUsage" SET "reservedTokens" = GREATEST(0, "reservedTokens" - ${est}), "inputTokens" = "inputTokens" + ${used?.inputTokens ?? 0}, "outputTokens" = "outputTokens" + ${used?.outputTokens ?? 0}, failures = failures + ${used ? 0 : 1}
+    WHERE "userId" = ${userId} AND "configId" = ${configId} AND day = ${day}`
+}
+/** Wraps a provider call so that every single request (each tool-loop step, each probe) is budgeted first. */
+export function meteredChat(ctx: Pick<AiCtx, 'prisma'>, userId: string, c: Pick<AiProviderConfig, 'id' | 'dailyRequestLimit' | 'dailyTokenLimit' | 'label'>, inner: (req: ChatRequest) => Promise<ChatResult>) {
+  return async (req: ChatRequest): Promise<ChatResult> => {
+    const est = estimateTokens(req)
+    const day = today()
+    if (!(await reserveBudget(ctx.prisma, userId, c, est))) throw new AiError('BUDGET', `Daily AI budget for ${c.label} reached (requests or tokens). No request was sent.`)
+    let r: ChatResult
+    try { r = await inner(req) } catch (e) { await settleBudget(ctx.prisma, userId, c.id, est, null, day).catch(() => undefined); throw e }
+    await settleBudget(ctx.prisma, userId, c.id, est, r.usage, day)
+    return r
+  }
+}
+
 export async function usageToday(prisma: PrismaClient, userId: string) {
   const rows = await prisma.aiUsage.findMany({ where: { userId, day: today() } })
   return new Map(rows.map(r => [r.configId, r]))
 }
 
-/** Candidate connections in fallback order: default first, then other enabled ones. Over-limit ones are skipped. */
+/**
+ * Candidate connections: the user's DEFAULT connection only, plus the connections the user explicitly opted into as
+ * fallbacks (fallbackOrder, in that order). There is no automatic fallback to any other (possibly paid) provider.
+ */
 async function candidates(prisma: PrismaClient, userId: string) {
   const cs = await prisma.aiProviderConfig.findMany({ where: { userId, revokedAt: null, enabled: true }, orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }] })
+  const def = cs.find(c => c.isDefault) ?? null
+  const fallbacks = cs.filter(c => c !== def && c.fallbackOrder !== null).sort((a, b) => a.fallbackOrder! - b.fallbackOrder!)
   const usage = await usageToday(prisma, userId)
   const ok: AiProviderConfig[] = [], limited: string[] = []
-  for (const c of cs) {
+  for (const c of [...(def ? [def] : []), ...fallbacks]) {
     const u = usage.get(c.id)
-    if (u && (u.requests >= c.dailyRequestLimit || u.inputTokens + u.outputTokens >= c.dailyTokenLimit)) limited.push(c.label)
+    if (u && (u.requests >= c.dailyRequestLimit || u.inputTokens + u.outputTokens + u.reservedTokens >= c.dailyTokenLimit)) limited.push(c.label)
     else ok.push(c)
   }
-  return { ok, limited, any: cs.length > 0 }
+  return { ok, limited, any: cs.length > 0, skipped: cs.filter(c => c !== def && c.fallbackOrder === null).map(c => c.label) }
+}
+
+/** Explicit, ordered fallback list (opt-in). Anything not listed is never used automatically. */
+export async function setFallbacks(ctx: AiCtx, userId: string, configIds: string[]) {
+  const mine = await ctx.prisma.aiProviderConfig.findMany({ where: { userId, revokedAt: null }, select: { id: true, isDefault: true } })
+  const ids = configIds.filter((id, i) => configIds.indexOf(id) === i)
+  for (const id of ids) if (!mine.some(m => m.id === id)) throw httpErr(404, 'NOT_FOUND', 'AI connection not found')
+  if (ids.some(id => mine.find(m => m.id === id)!.isDefault)) throw httpErr(400, 'AI_FALLBACK', 'The default connection is always tried first; list only other connections as fallbacks')
+  await ctx.prisma.$transaction([
+    ctx.prisma.aiProviderConfig.updateMany({ where: { userId }, data: { fallbackOrder: null } }),
+    ...ids.map((id, i) => ctx.prisma.aiProviderConfig.update({ where: { id }, data: { fallbackOrder: i + 1 } })),
+  ])
+  await audit(ctx.prisma, { userId, actor: 'user', action: 'ai.fallback.updated', detail: { count: ids.length } })
+  return { fallbackConfigIds: ids }
 }
 
 // ---------------- Tools (scoped to the signed-in user; read + prepare only) ----------------
@@ -263,13 +351,25 @@ export function makeTools(ctx: AiCtx, userId: string, channel: string) {
       if (!parsed.success) return { result: { error: 'Invalid agent draft', issues: parsed.error.issues.slice(0, 4).map(i => `${i.path.join('.')}: ${i.message}`) } }
       return draftAgentCard(ctx, userId, parsed.data)
     },
-    async pause_agent(a) {
+    /** PROPOSE only. Nothing changes until the user confirms on the card (companion) or on the glasses. */
+    async propose_agent_change(a) {
+      const action = a.action === 'resume' ? 'resume' : a.action === 'edit' ? 'edit' : 'pause'
       const name = String(a.agent ?? '')
-      if (/^all$/i.test(name)) { const r = await pauseAll(ctx, userId); return { result: { paused: r }, card: { kind: 'agent_paused', data: { all: true, result: r, note: 'Monitoring stopped. Existing exchange orders and stops were NOT changed.' } } } }
+      const note = 'Nothing has changed yet. Monitoring changes only when you confirm in HELM. Existing exchange orders and stops are never changed by pausing.'
+      if (/^all$/i.test(name)) {
+        if (action !== 'pause') return { result: { error: 'Only "pause all" is supported for all agents' } }
+        const rows = await ctx.prisma.agent.findMany({ where: { userId, status: 'ACTIVE' }, select: { id: true, name: true, category: true } })
+        const guardians = rows.filter(r => r.category === 'guardian').map(r => r.name)
+        return { result: { proposed: 'pause all', activeAgents: rows.length, requiresUserConfirmation: true, note }, card: { kind: 'agent_control', data: { action: 'pause', all: true, count: rows.length, guardian: guardians.length > 0, guardians, requiresConfirm: true, note, warning: guardians.length ? `This includes Guardian agent(s) (${guardians.join(', ')}): portfolio protection monitoring would stop.` : null } } }
+      }
       const ag = await findAgent(name)
       if (!ag) return { result: { error: 'No agent with that name' } }
-      await pauseAgent(ctx, userId, ag.id)
-      return { result: { paused: ag.name }, card: { kind: 'agent_paused', data: { id: ag.id, name: ag.name, note: 'Monitoring stopped. Existing exchange orders and stops were NOT changed.' } } }
+      const guardian = ag.category === 'guardian'
+      return {
+        result: { proposed: `${action} ${ag.name}`, currentStatus: ag.status, requiresUserConfirmation: true, note },
+        card: { kind: 'agent_control', data: { action, id: ag.id, name: ag.name, category: ag.category, status: ag.status, version: ag.currentVersion, guardian, requiresConfirm: true, note,
+          warning: guardian && action !== 'resume' ? `${ag.name} is a Guardian agent: ${action === 'pause' ? 'pausing stops its portfolio-protection monitoring' : 'editing pauses it until you approve the new version'}.` : null } },
+      }
     },
   }
   return {
@@ -327,8 +427,12 @@ export async function handleIntent(ctx: AiCtx, userId: string, intent: HelmInten
     case 'PREPARE_TRADE': { const r = take(await run('prepare_trade', { side: intent.side, asset: intent.asset, notional_usd: intent.notionalUsd, product: intent.product, leverage: intent.leverage, stop_pct: intent.stopPct, account: intent.accountHint })); if (!intent.notionalUsd) return { text: 'How many dollars?', cards: [{ kind: 'clarify', data: { question: 'How many dollars?' } }] }; return { text: r.prepared ? `Prepared a ${intent.side} ${intent.asset} preview on ${r.account} (risk: ${r.verdict}). Review and confirm it yourself — nothing was sent.` : r.needsAccount ? 'Which account should I use?' : String(r.error ?? 'Could not prepare that.'), cards } }
     case 'PREPARE_PROTECT': { const r = take(await run('prepare_protection', { asset: intent.asset, stop_pct: intent.stopPct })); return { text: r.prepared ? `Prepared a reduce-only stop for ${r.instrument}. Review and confirm it.` : String(r.message ?? r.error ?? 'Which position?'), cards } }
     case 'CREATE_AGENT': { const r = take(await draftAgentCard(ctx, userId, intent.spec)); return { text: r.drafted ? `Drafted “${r.name}”: ${String(r.summary).replace(/\.+$/, "")}. Review it and Save & approve — it will not run until you do.` : String(r.error), cards } }
-    case 'PAUSE_AGENT': { const r = take(await run('pause_agent', { agent: intent.agent })); return { text: r.error ? String(r.error) : `Paused ${intent.agent === 'all' ? 'all agents' : r.paused}. Existing exchange orders and stops were not changed.`, cards } }
-    case 'RESUME_AGENT': { const ag = await tools.findAgent(intent.agent); if (!ag) return { text: 'No agent with that name.', cards }; await resumeAgent(ctx, userId, ag.id); return { text: `Resumed ${ag.name}.`, cards } }
+    case 'PAUSE_AGENT':
+    case 'RESUME_AGENT': {
+      const action = intent.type === 'PAUSE_AGENT' ? 'pause' : 'resume'
+      const r = take(await run('propose_agent_change', { agent: intent.agent, action }))
+      return { text: r.error ? String(r.error) : `Confirm to ${action} ${intent.agent === 'all' ? 'all active agents' : intent.agent}. Nothing has changed yet.`, cards }
+    }
     case 'EXPLAIN_AGENT': { const r = take(await run('explain_agent', { agent: intent.agent })); if (r.error) return { text: String(r.error), cards }; const l = r.latest as { outcome: string; conditionMet: boolean | null } | null; return { text: l ? `${r.agent}: last evaluation ${l.outcome}${l.conditionMet === false ? ' (condition not met)' : ''}.` : `${r.agent} has not been evaluated yet.`, cards: [...cards, { kind: 'info', data: { title: `Why: ${r.agent}`, latest: r.latest } }] } }
     case 'CLARIFY': return { text: intent.question, cards: [{ kind: 'clarify', data: { question: intent.question, options: intent.options.map(o => ({ id: o, alias: o })) } }] }
     case 'ANSWER': return { text: intent.text, cards }
@@ -336,6 +440,7 @@ export async function handleIntent(ctx: AiCtx, userId: string, intent: HelmInten
   }
 }
 
+const LIMITED_PROMPT = 'You are HELM Intelligence in answer-only mode. Answer general questions about trading concepts and HELM briefly (max 4 sentences). You cannot see the user\'s accounts and cannot prepare, place or change anything; for actions tell the user to type a structured command such as “buy $50 of BTC” or “pause all agents”. Never ask for passwords, 2FA codes or keys.'
 const NO_AI_HELP = 'Without an AI provider I understand structured commands: “portfolio”, “positions”, “price of BTC”, “risk”, “buy $50 of BTC”, “alert me when ETH drops below 2500”, “pause all agents”, “why didn’t my BTC agent trigger”. Connect your own AI key in Settings → AI Intelligence for free-form questions.'
 
 // ---------------- Conversation turn ----------------
@@ -377,21 +482,35 @@ export async function chatTurn(ctx: AiCtx, userId: string, b: { message: string;
       conn = await connOf(ctx, userId, c)
       const info = providerInfo(c.provider)!
       const cc = conn
-      const chatFn = (req: Parameters<typeof chat>[1]) => chat(cc, { ...req, timeoutMs: 60_000 })
-      if (info.tools) {
-        const r = await runAssistant({ chat: chatFn, model: c.model, history: hist, user: text, exec: tools.exec, maxTokens: c.maxTokensPerReply, maxSteps: 4 })
-        await bumpUsage(ctx.prisma, userId, c.id, r.usage, false, r.usage.calls)
-        return done({ text: r.text, cards: r.cards, engine: 'llm', provider: c.provider, model: c.model, fallback: errors.length ? errors.join('; ') : null, usage: r.usage, toolCalls: r.toolCalls })
+      // Every request below (each tool-loop step included) reserves budget first.
+      const chatFn = meteredChat(ctx, userId, c, req => chat(cc, { ...req, timeoutMs: 60_000 }))
+      const caps = (c.capabilities ?? {}) as { tools?: boolean; json?: boolean }
+      const canTools = info.tools && c.capabilityLevel === 'FULL' && caps.tools === true
+      const canJson = c.capabilityLevel === 'FULL' && caps.json === true
+      // Portfolio context (tools that read accounts, and the conversation history) only for authorised providers.
+      const histFor = c.portfolioAccess ? hist : []
+      const toolDefs = c.portfolioAccess ? TOOL_DEFS : TOOL_DEFS.filter(t => MARKET_ONLY_TOOLS.includes(t.name))
+      const notes = [...errors.length ? [errors.join('; ')] : [], ...c.portfolioAccess ? [] : [`${c.label} is not authorised for portfolio data; only public market data was shared with it`]]
+      const fb = notes.length ? notes.join('. ') : null
+      if (canTools) {
+        const r = await runAssistant({ chat: chatFn, model: c.model, history: histFor, user: text, exec: tools.exec, tools: toolDefs, maxTokens: c.maxTokensPerReply, maxSteps: 4 })
+        return done({ text: r.text, cards: r.cards, engine: 'llm', provider: c.provider, model: c.model, fallback: fb, usage: r.usage, toolCalls: r.toolCalls })
       }
-      const li = await llmIntent(chatFn, c.model, text)
-      await bumpUsage(ctx.prisma, userId, c.id, li.usage, false)
-      const intent = coerceIntent(li.raw)
-      const h = await handleIntent(ctx, userId, intent, (n, a) => tools.exec(n, a), tools)
-      return done({ ...h, engine: 'llm', provider: c.provider, model: c.model, fallback: null, usage: { ...li.usage, calls: 1 }, toolCalls: [] }, intent)
+      if (canJson) {
+        const li = await llmIntent(chatFn, c.model, text)
+        const intent = coerceIntent(li.raw)
+        // Tool results are shown to the user only; nothing from the account is sent back to the model.
+        const h = await handleIntent(ctx, userId, intent, (n, a) => tools.exec(n, a), tools)
+        return done({ ...h, engine: 'llm', provider: c.provider, model: c.model, fallback: fb, usage: { ...li.usage, calls: 1 }, toolCalls: [] }, intent)
+      }
+      // LIMITED / UNTESTED model: it never drives actions. Structured commands use the no-LLM parser; otherwise answer only.
+      const limitedWhy = c.capabilityLevel === 'UNTESTED' ? `${c.label} has not passed HELM's capability test yet` : `${c.label} failed the tool-calling/structured-intent probe`
+      if (det) return done({ text: det.text, cards: det.cards, engine: 'deterministic', provider: null, model: null, fallback: `${limitedWhy}: actions use the structured parser`, usage: null, toolCalls: [] }, det.intent)
+      const r = await chatFn({ model: c.model, maxTokens: c.maxTokensPerReply, messages: [{ role: 'system', content: LIMITED_PROMPT }, ...histFor, { role: 'user', content: text }] })
+      return done({ text: r.text.trim() || 'No answer.', cards: [], engine: 'llm', provider: c.provider, model: c.model, fallback: `${limitedWhy}: answer only, no actions${fb ? `. ${fb}` : ''}`, usage: { ...r.usage, calls: 1 }, toolCalls: [] })
     } catch (e) {
       const code = e instanceof AiError ? e.code : (e as { helm?: { code: string } }).helm?.code ?? 'ERROR'
       errors.push(`${c.label}: ${code}`)
-      await bumpUsage(ctx.prisma, userId, c.id, { inputTokens: 0, outputTokens: 0 }, true).catch(() => undefined)
       if (code === 'AUTH') await ctx.prisma.aiProviderConfig.update({ where: { id: c.id }, data: { status: 'INVALID_KEY', lastError: `AUTH: ${safeMsg(e, conn?.apiKey)}` } })
       if (!(e instanceof AiError) && !(e as { helm?: unknown }).helm) throw e
     }
@@ -410,13 +529,15 @@ export async function userStt(ctx: AiCtx, userId: string): Promise<SpeechToText 
   if (!info?.stt || !c.sealedKey) return null
   const usage = (await usageToday(ctx.prisma, userId)).get(c.id)
   if (usage && usage.requests >= c.dailyRequestLimit) return null
-  const apiKey = unseal(ctx.key, c.sealedKey as unknown as SealedSecret, aad(userId, c.id))
-  const inner = new HttpWhisperSTT({ url: info.stt.url, apiKey, model: info.stt.model, fetch: ctx.fetch })
+  if (c.keyOrigin && c.keyOrigin !== originOf(info.stt.url)) return null
+  const apiKey = unseal(ctx.key, c.sealedKey as unknown as SealedSecret, aad(userId, c.id, c.keyOrigin))
+  const inner = new HttpWhisperSTT({ url: info.stt.url, apiKey, model: info.stt.model, fetch: aiEgress(ctx) })
   return {
     id: `byok:${c.provider}:${info.stt.model}`,
     async transcribe(pcm, opts) {
-      try { const t = await inner.transcribe(pcm, opts); await bumpUsage(ctx.prisma, userId, c.id, { inputTokens: 0, outputTokens: 0 }, false); return { ...t, provider: `byok:${c.provider}`, label: `${info.name} (your key)` } }
-      catch (e) { await bumpUsage(ctx.prisma, userId, c.id, { inputTokens: 0, outputTokens: 0 }, true); throw new Error(safeMsg(e, apiKey)) }
+      if (!(await reserveBudget(ctx.prisma, userId, c, 0))) throw new Error('Daily AI request limit reached')
+      try { const t = await inner.transcribe(pcm, opts); return { ...t, provider: `byok:${c.provider}`, label: `${info.name} (your key)` } }
+      catch (e) { await bumpUsage(ctx.prisma, userId, c.id, { inputTokens: 0, outputTokens: 0 }, true, 0); throw new Error(safeMsg(e, apiKey)) }
     },
   }
 }
