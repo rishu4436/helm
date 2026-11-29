@@ -69,3 +69,19 @@ Driver: `python3 scripts/sim-run.py <flow.json> evidence/g2-trade-flow`. Before 
 | Whisper small.en transcript of the final mix vs script: WER 1.23 % (406 words); `evidence/video/transcript_v2.txt` | PASS |
 | New capture run3: preview → double-tap → back to ticket; no order submitted | PASS |
 | Read-only flatness check after recording: Binance Spot/USDⓈ-M and Bybit Unified show 0 positions, 0 open orders, 0 emergency items | PASS |
+
+## UX 2.0 (branch feature/helm-ux-v2, 29 Nov 2026) — automated, no human participants
+| Check | Result | Evidence |
+|---|---|---|
+| Typecheck, all packages | PASS | — |
+| Unit + integration (vitest) | 352/352 | — |
+| Playwright, local stack (companion, dead buttons, mobile 390 px) | 58 passed, 3 hosted-only skipped | `evidence/ux-v2/browser/` |
+| Playwright hosted smoke against the Vercel **preview** | 3/3 | `evidence/ux-v2/preview/playwright-report.json` |
+| API smoke against the Render **preview** | 11/11 | `evidence/ux-v2/preview/api-smoke.json` |
+| 25 concurrent guests + races (double confirm, idempotency replay, cross-user, wrong token, parallel ack) | 15/15 | `evidence/ux-v2/multiuser-results.json` |
+| Official simulator flows 1–8 (onboarding, glance, markets, gesture trade cancel, gesture trade confirm, protect→close, voice via simulator mic, activity/receipts) | 8/8 (94 steps) | `evidence/ux-v2/simulator/`, `contact-sheet.jpg` |
+| Real Binance Demo / Bybit Demo regression through the HELM API (tiny orders, both accounts left flat) | 30 PASS, 0 FAIL, 1 NOT RUN (OKX) | `evidence/ux-v2/demo-regression-*.json`, `demo-flat-after.txt` |
+| OKX logged-in demo | NOT RUN (owner cannot authenticate OKX from India) | — |
+| Physical G2 hardware | NOT RUN | — |
+
+Bugs found by the simulator and fixed: Back after a slow load skipped to Home (loading screen dropped the origin from the back stack); Cancel gave no feedback (now "Canceled · nothing was sent"); a clipped Home line (compact amounts); a wrapped review line (margin moved beside the fee).

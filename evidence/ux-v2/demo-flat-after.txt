@@ -1,0 +1,4 @@
+Binance Demo · Spot: positions=0 openOrders=0 state=CONNECTED
+Binance Demo · USDⓈ-M: positions=0 openOrders=0 state=CONNECTED
+Bybit Demo · Unified: positions=0 openOrders=0 state=CONNECTED
+emergency items (all accounts): 0 []

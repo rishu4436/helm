@@ -1,0 +1,984 @@
+{
+  "ranAt": "2026-11-29T05:10:28.193Z",
+  "what": "HELM API end-to-end on real Binance Demo + Bybit Demo accounts",
+  "rows": [
+    {
+      "step": "accounts listed (Binance Demo + Bybit Demo real; OKX BLOCKED region)",
+      "result": "PASS",
+      "detail": [
+        "Binance Demo · Spot demo CONNECTED canTrade=true",
+        "Binance Demo · USDⓈ-M demo CONNECTED canTrade=true",
+        "Bybit Demo · Unified demo CONNECTED canTrade=true",
+        "Coinbase Sandbox sandbox_static LIMITED canTrade=true",
+        "Binance · SIM simulated LIMITED canTrade=true",
+        "Bybit · SIM simulated LIMITED canTrade=true"
+      ]
+    },
+    {
+      "step": "OKX Demo logged-in tests",
+      "result": "BLOCKED",
+      "detail": "OKX unavailable in the user’s region (India); adapter covered by mocks + public endpoints"
+    },
+    {
+      "step": "Shield policy",
+      "result": "PASS",
+      "detail": {
+        "version": 1,
+        "policy": {
+          "maxSpotOrderUsd": "1000",
+          "maxFuturesOrderUsd": "2000",
+          "maxLeverage": "5",
+          "maxTotalNotionalUsd": "25000",
+          "maxAssetExposureUsd": "400000",
+          "maxExchangeExposurePct": "100",
+          "maxMarginUtilizationPct": "50",
+          "minReserveUsd": "100",
+          "maxSlippageBps": "50",
+          "allowedInstruments": [],
+          "blockedInstruments": [],
+          "maxOpenOrders": 20,
+          "sessionBudgetUsd": null,
+          "nearLiquidationPct": "10"
+        }
+      }
+    },
+    {
+      "step": "portfolio aggregates real demo balances across venues",
+      "result": "PASS",
+      "detail": {
+        "netLiquidationUsd": "241746.33100044615",
+        "accounts": [
+          "Binance Demo · Spot: 9999.4828207634",
+          "Binance Demo · USDⓈ-M: 10591.721899",
+          "Bybit Demo · Unified: 161043.14755808395",
+          "Coinbase Sandbox: 31545.5925",
+          "Binance · SIM: 14281.1992110458",
+          "Bybit · SIM: 14285.187011553"
+        ],
+        "unvalued": [],
+        "errors": []
+      }
+    },
+    {
+      "step": "Bybit spot BUY $15 BTC: preview (risk ALLOW, est 59400.7, expires 2026-11-29T05:09:01.288Z)",
+      "result": "PASS",
+      "detail": {
+        "order": {
+          "accountId": "cmwufah7k00109xgxmxxex5zi",
+          "instrument": "bybit:spot:BTC-USDT",
+          "side": "BUY",
+          "type": "MARKET",
+          "clientOrderId": "helmenp228569a3fe6f86554af3",
+          "quoteQuantity": "15"
+        },
+        "est": {
+          "price": "59400.7",
+          "notional": "14.9689764",
+          "fee": "0.0149689764",
+          "slippageBps": "0",
+          "notes": [
+            "Spends 15 USDT (quote-sized market order)",
+            "HELM estimate: walked the public book; fee assumes 0.1% taker",
+            "Buying power: free USDT reported by the account"
+          ]
+        },
+        "risk": {
+          "verdict": "ALLOW",
+          "findings": [
+            {
+              "rule": "all_checks",
+              "verdict": "ALLOW",
+              "message": "Within all Shield limits"
+            }
+          ],
+          "policyVersion": 1,
+          "assessedAt": "2026-11-29T05:08:16.288Z"
+        },
+        "protection": null
+      }
+    },
+    {
+      "step": "Bybit spot BUY $15 BTC: confirm → FILLED",
+      "result": "PASS",
+      "detail": {
+        "orderId": "cmx1dp61900099x2ujtc90fyn",
+        "account": "Bybit Demo · Unified",
+        "env": "DEMO",
+        "label": null,
+        "instrument": "bybit:spot:BTC-USDT",
+        "side": "BUY",
+        "type": "MARKET",
+        "status": "FILLED",
+        "providerOrderId": "2358817036983078144",
+        "filled": "0.000252521851557554",
+        "avg": "59400.8",
+        "fills": [
+          {
+            "id": "1795664768785188545",
+            "price": "59400.8",
+            "qty": "0.000252521851557554",
+            "fee": "2.52521851557e-7",
+            "feeAsset": "BTC"
+          }
+        ],
+        "protection": null,
+        "events": [
+          "∅→DRAFT (system)",
+          "DRAFT→VALIDATED (system: risk ALLOW (policy v1))",
+          "VALIDATED→AWAITING_CONFIRMATION (system)",
+          "AWAITING_CONFIRMATION→CONFIRMED (user: confirmed via glasses)",
+          "CONFIRMED→SUBMITTING (system)",
+          "SUBMITTING→FILLED (provider: provider state)"
+        ],
+        "fillTruth": "Reported by the exchange demo environment"
+      }
+    },
+    {
+      "step": "Bybit idempotent replay returns the same order (no second submission)",
+      "result": "PASS",
+      "detail": {
+        "replayed": true,
+        "orderId": "cmx1dp61900099x2ujtc90fyn"
+      }
+    },
+    {
+      "step": "used confirmation token cannot submit again",
+      "result": "PASS",
+      "detail": {
+        "code": "ALREADY_USED",
+        "message": "This preview was already confirmed or closed"
+      }
+    },
+    {
+      "step": "Bybit spot SELL back: preview (risk ALLOW, est 59412.1, expires 2026-11-29T05:09:24.596Z)",
+      "result": "PASS",
+      "detail": {
+        "order": {
+          "accountId": "cmwufah7k00109xgxmxxex5zi",
+          "instrument": "bybit:spot:BTC-USDT",
+          "side": "SELL",
+          "type": "MARKET",
+          "clientOrderId": "helmenpe6a6f7faf13260420cde",
+          "quantity": "0.000252"
+        },
+        "est": {
+          "price": "59412.1",
+          "notional": "14.9718492",
+          "fee": "0.0149718492",
+          "slippageBps": "0",
+          "notes": [
+            "HELM estimate: walked the public book; fee assumes 0.1% taker",
+            "Sell checked against free BTC 1.00025357"
+          ]
+        },
+        "risk": {
+          "verdict": "ALLOW",
+          "findings": [
+            {
+              "rule": "all_checks",
+              "verdict": "ALLOW",
+              "message": "Within all Shield limits"
+            }
+          ],
+          "policyVersion": 1,
+          "assessedAt": "2026-11-29T05:08:39.596Z"
+        },
+        "protection": null
+      }
+    },
+    {
+      "step": "Bybit spot SELL back: confirm → FILLED",
+      "result": "PASS",
+      "detail": {
+        "orderId": "cmx1dpnxw00129x2uwd3b1b8p",
+        "account": "Bybit Demo · Unified",
+        "env": "DEMO",
+        "label": null,
+        "instrument": "bybit:spot:BTC-USDT",
+        "side": "SELL",
+        "type": "MARKET",
+        "status": "FILLED",
+        "providerOrderId": "2358817230323715328",
+        "filled": "0.000252",
+        "avg": "59397.2",
+        "fills": [
+          {
+            "id": "1795664768785188546",
+            "price": "59397.2",
+            "qty": "0.000252",
+            "fee": "0.0149680944",
+            "feeAsset": "USDT"
+          }
+        ],
+        "protection": null,
+        "events": [
+          "∅→DRAFT (system)",
+          "DRAFT→VALIDATED (system: risk ALLOW (policy v1))",
+          "VALIDATED→AWAITING_CONFIRMATION (system)",
+          "AWAITING_CONFIRMATION→CONFIRMED (user: confirmed via glasses)",
+          "CONFIRMED→SUBMITTING (system)",
+          "SUBMITTING→FILLED (provider: provider state)"
+        ],
+        "fillTruth": "Reported by the exchange demo environment"
+      }
+    },
+    {
+      "step": "Bybit linear BUY $150 BTC 2x + 3% Trade-to-Protect: preview (risk ALLOW, est 59360.1, expires 2026-11-29T05:09:46.331Z)",
+      "result": "PASS",
+      "detail": {
+        "order": {
+          "accountId": "cmwufah7k00109xgxmxxex5zi",
+          "instrument": "bybit:perp:BTC-USDT:USDT",
+          "side": "BUY",
+          "type": "MARKET",
+          "clientOrderId": "helmenpf470e58b929a43974fae",
+          "leverage": "2",
+          "quantity": "0.002"
+        },
+        "est": {
+          "price": "59360.1",
+          "notional": "118.7202",
+          "fee": "0.06529611",
+          "slippageBps": "0",
+          "notes": [
+            "Quantity = 150 / 59360.1 floored to lot 0.001",
+            "HELM estimate: walked the public book; fee assumes 0.055% taker",
+            "Buying power: available margin reported by the account"
+          ]
+        },
+        "risk": {
+          "verdict": "ALLOW",
+          "findings": [
+            {
+              "rule": "all_checks",
+              "verdict": "ALLOW",
+              "message": "Within all Shield limits"
+            }
+          ],
+          "policyVersion": 1,
+          "assessedAt": "2026-11-29T05:09:01.331Z"
+        },
+        "protection": {
+          "stopOffsetPercent": "3",
+          "estimatedStopPrice": "57579.2",
+          "supported": true,
+          "note": "Stop is sized from ACTUAL fills after entry, and only shown PROTECTED once the exchange lists it"
+        }
+      }
+    },
+    {
+      "step": "Bybit linear BUY $150 BTC 2x + 3% Trade-to-Protect: confirm → FILLED",
+      "result": "PASS",
+      "detail": {
+        "orderId": "cmx1dq4fs001t9x2ulxxgr3sa",
+        "account": "Bybit Demo · Unified",
+        "env": "DEMO",
+        "label": null,
+        "instrument": "bybit:perp:BTC-USDT:USDT",
+        "side": "BUY",
+        "type": "MARKET",
+        "status": "FILLED",
+        "providerOrderId": "3cc74f58-e6ce-4a4d-8d99-2b24068f4798",
+        "filled": "0.002",
+        "avg": "59364.9",
+        "fills": [
+          {
+            "id": "87cedff0-adad-47fe-a7cd-67834fc8c2c4",
+            "price": "59364.9",
+            "qty": "0.002",
+            "fee": "0.07183153",
+            "feeAsset": "USDT"
+          }
+        ],
+        "protection": {
+          "state": "PROTECTED",
+          "stopPrice": "57583.9",
+          "qty": "0.002",
+          "history": [
+            {
+              "at": "2026-11-29T05:09:13.487Z",
+              "to": "ENTRY_SUBMITTED",
+              "from": null
+            },
+            {
+              "at": "2026-11-29T05:09:13.487Z",
+              "to": "ENTRY_FILLED",
+              "from": "ENTRY_SUBMITTED",
+              "note": "filled 0.002"
+            },
+            {
+              "at": "2026-11-29T05:09:13.491Z",
+              "to": "PROTECTION_SUBMITTED",
+              "from": "ENTRY_FILLED",
+              "note": "stop 57583.9 for 0.002"
+            },
+            {
+              "at": "2026-11-29T05:09:16.485Z",
+              "to": "PROTECTED",
+              "from": "PROTECTION_SUBMITTED",
+              "note": "venue lists stop a2149998-a21f-4283-b319-3f2a87adb9f0"
+            }
+          ]
+        },
+        "events": [
+          "∅→DRAFT (system)",
+          "DRAFT→VALIDATED (system: risk ALLOW (policy v1))",
+          "VALIDATED→AWAITING_CONFIRMATION (system)",
+          "AWAITING_CONFIRMATION→CONFIRMED (user: confirmed via glasses)",
+          "CONFIRMED→SUBMITTING (system)",
+          "SUBMITTING→FILLED (provider: provider state)"
+        ],
+        "fillTruth": "Reported by the exchange demo environment"
+      }
+    },
+    {
+      "step": "T2P: protection PROTECTED (venue lists the stop), qty = actual fill",
+      "result": "PASS",
+      "detail": {
+        "state": "PROTECTED",
+        "stopPrice": "57583.9",
+        "protectedQuantity": "0.002",
+        "history": [
+          {
+            "at": "2026-11-29T05:09:13.487Z",
+            "to": "ENTRY_SUBMITTED",
+            "from": null
+          },
+          {
+            "at": "2026-11-29T05:09:13.487Z",
+            "to": "ENTRY_FILLED",
+            "from": "ENTRY_SUBMITTED",
+            "note": "filled 0.002"
+          },
+          {
+            "at": "2026-11-29T05:09:13.491Z",
+            "to": "PROTECTION_SUBMITTED",
+            "from": "ENTRY_FILLED",
+            "note": "stop 57583.9 for 0.002"
+          },
+          {
+            "at": "2026-11-29T05:09:16.485Z",
+            "to": "PROTECTED",
+            "from": "PROTECTION_SUBMITTED",
+            "note": "venue lists stop a2149998-a21f-4283-b319-3f2a87adb9f0"
+          }
+        ]
+      }
+    },
+    {
+      "step": "Compass does not list the protected BTC perp as unprotected",
+      "result": "PASS",
+      "detail": []
+    },
+    {
+      "step": "cancel the protective stop (explicit confirm) → CANCELED at venue",
+      "result": "PASS",
+      "detail": {
+        "orderId": "cmx1dq9au002f9x2ua6ihvec0",
+        "account": "Bybit Demo · Unified",
+        "env": "DEMO",
+        "label": null,
+        "instrument": "bybit:perp:BTC-USDT:USDT",
+        "side": "SELL",
+        "type": "STOP_MARKET",
+        "status": "CANCELED",
+        "providerOrderId": "a2149998-a21f-4283-b319-3f2a87adb9f0",
+        "filled": "0",
+        "avg": null,
+        "fills": [],
+        "protection": {
+          "state": "UNPROTECTED",
+          "stopPrice": "57583.9",
+          "qty": "0.002",
+          "history": [
+            {
+              "at": "2026-11-29T05:09:13.487Z",
+              "to": "ENTRY_SUBMITTED",
+              "from": null
+            },
+            {
+              "at": "2026-11-29T05:09:13.487Z",
+              "to": "ENTRY_FILLED",
+              "from": "ENTRY_SUBMITTED",
+              "note": "filled 0.002"
+            },
+            {
+              "at": "2026-11-29T05:09:13.491Z",
+              "to": "PROTECTION_SUBMITTED",
+              "from": "ENTRY_FILLED",
+              "note": "stop 57583.9 for 0.002"
+            },
+            {
+              "at": "2026-11-29T05:09:16.485Z",
+              "to": "PROTECTED",
+              "from": "PROTECTION_SUBMITTED",
+              "note": "venue lists stop a2149998-a21f-4283-b319-3f2a87adb9f0"
+            },
+            {
+              "at": "2026-11-29T05:09:20.937Z",
+              "to": "UNPROTECTED",
+              "from": "PROTECTED",
+              "note": "protective stop canceled by user"
+            }
+          ]
+        },
+        "events": [
+          "∅→CONFIRMED (user: part of the confirmed Trade-to-Protect plan)",
+          "CONFIRMED→SUBMITTING (system)",
+          "SUBMITTING→ACCEPTED (provider: provider state)",
+          "ACCEPTED→CANCELED (user: cancel confirmed by venue)"
+        ],
+        "fillTruth": "Reported by the exchange demo environment"
+      }
+    },
+    {
+      "step": "protection state honestly flips to UNPROTECTED after stop cancel",
+      "result": "PASS",
+      "detail": "UNPROTECTED"
+    },
+    {
+      "step": "Bybit linear reduce-only close: preview (risk ALLOW, est 59364.9, expires 2026-11-29T05:10:13.043Z)",
+      "result": "PASS",
+      "detail": {
+        "order": {
+          "accountId": "cmwufah7k00109xgxmxxex5zi",
+          "instrument": "bybit:perp:BTC-USDT:USDT",
+          "side": "SELL",
+          "type": "MARKET",
+          "clientOrderId": "helmenp7ee60ad1f1df97c023bc",
+          "reduceOnly": true,
+          "quantity": "0.002"
+        },
+        "est": {
+          "price": "59364.9",
+          "notional": "118.7298",
+          "fee": "0.06530139",
+          "slippageBps": "0",
+          "notes": [
+            "HELM estimate: walked the public book; fee assumes 0.055% taker",
+            "Buying power: available margin reported by the account"
+          ]
+        },
+        "risk": {
+          "verdict": "ALLOW",
+          "findings": [
+            {
+              "rule": "all_checks",
+              "verdict": "ALLOW",
+              "message": "Within all Shield limits"
+            }
+          ],
+          "policyVersion": 1,
+          "assessedAt": "2026-11-29T05:09:26.665Z"
+        },
+        "protection": null
+      }
+    },
+    {
+      "step": "Bybit linear reduce-only close: confirm → FILLED",
+      "result": "PASS",
+      "detail": {
+        "orderId": "cmx1dqq5d002w9x2u6wtnsde9",
+        "account": "Bybit Demo · Unified",
+        "env": "DEMO",
+        "label": null,
+        "instrument": "bybit:perp:BTC-USDT:USDT",
+        "side": "SELL",
+        "type": "MARKET",
+        "status": "FILLED",
+        "providerOrderId": "c0744f87-87f4-4bc2-947c-58c52ccc7c33",
+        "filled": "0.002",
+        "avg": "59383.8",
+        "fills": [
+          {
+            "id": "67b122ca-c657-4826-aac4-3e5dbdb33e05",
+            "price": "59383.8",
+            "qty": "0.002",
+            "fee": "0.0718544",
+            "feeAsset": "USDT"
+          }
+        ],
+        "protection": null,
+        "events": [
+          "∅→DRAFT (system)",
+          "DRAFT→VALIDATED (system: risk ALLOW (policy v1))",
+          "VALIDATED→AWAITING_CONFIRMATION (system)",
+          "AWAITING_CONFIRMATION→CONFIRMED (user: confirmed via glasses)",
+          "CONFIRMED→SUBMITTING (system)",
+          "SUBMITTING→FILLED (provider: provider state)"
+        ],
+        "fillTruth": "Reported by the exchange demo environment"
+      }
+    },
+    {
+      "step": "Binance spot BUY $15 BTC: preview (risk ALLOW, est 59412.24, expires 2026-11-29T05:10:36.793Z)",
+      "result": "PASS",
+      "detail": {
+        "order": {
+          "accountId": "cmwufac99000c9xgxughs0r4a",
+          "instrument": "binance:spot:BTC-USDT",
+          "side": "BUY",
+          "type": "MARKET",
+          "clientOrderId": "helmenpcfe4bd85ade740d97ad3",
+          "quoteQuantity": "15"
+        },
+        "est": {
+          "price": "59412.24",
+          "notional": "14.85306",
+          "fee": "0.01485306",
+          "slippageBps": "0",
+          "notes": [
+            "Spends 15 USDT (quote-sized market order)",
+            "HELM estimate: walked the public book; fee assumes 0.1% taker",
+            "Buying power: free USDT reported by the account"
+          ]
+        },
+        "risk": {
+          "verdict": "ALLOW",
+          "findings": [
+            {
+              "rule": "all_checks",
+              "verdict": "ALLOW",
+              "message": "Within all Shield limits"
+            }
+          ],
+          "policyVersion": 1,
+          "assessedAt": "2026-11-29T05:09:51.793Z"
+        },
+        "protection": null
+      }
+    },
+    {
+      "step": "Binance spot BUY $15 BTC: confirm → FILLED",
+      "result": "PASS",
+      "detail": {
+        "orderId": "cmx1dr5az003r9x2uymbm0q6v",
+        "account": "Binance Demo · Spot",
+        "env": "DEMO",
+        "label": null,
+        "instrument": "binance:spot:BTC-USDT",
+        "side": "BUY",
+        "type": "MARKET",
+        "status": "FILLED",
+        "providerOrderId": "87128793891",
+        "filled": "0.00025",
+        "avg": "59412.24",
+        "fills": [
+          {
+            "id": "357680416",
+            "price": "59412.24",
+            "qty": "0.00025",
+            "fee": "2.5e-7",
+            "feeAsset": "BTC"
+          }
+        ],
+        "protection": null,
+        "events": [
+          "∅→DRAFT (system)",
+          "DRAFT→VALIDATED (system: risk ALLOW (policy v1))",
+          "VALIDATED→AWAITING_CONFIRMATION (system)",
+          "AWAITING_CONFIRMATION→CONFIRMED (user: confirmed via glasses)",
+          "CONFIRMED→SUBMITTING (system)",
+          "SUBMITTING→FILLED (provider: provider state)"
+        ],
+        "fillTruth": "Reported by the exchange demo environment"
+      }
+    },
+    {
+      "step": "Binance spot SELL back: preview (risk ALLOW, est 59412.23, expires 2026-11-29T05:10:43.152Z)",
+      "result": "PASS",
+      "detail": {
+        "order": {
+          "accountId": "cmwufac99000c9xgxughs0r4a",
+          "instrument": "binance:spot:BTC-USDT",
+          "side": "SELL",
+          "type": "MARKET",
+          "clientOrderId": "helmenp9812f045a123ccb01987",
+          "quantity": "0.00024"
+        },
+        "est": {
+          "price": "59412.23",
+          "notional": "14.2589352",
+          "fee": "0.0142589352",
+          "slippageBps": "0",
+          "notes": [
+            "HELM estimate: walked the public book; fee assumes 0.1% taker",
+            "Sell checked against free BTC 0.00047707"
+          ]
+        },
+        "risk": {
+          "verdict": "ALLOW",
+          "findings": [
+            {
+              "rule": "all_checks",
+              "verdict": "ALLOW",
+              "message": "Within all Shield limits"
+            }
+          ],
+          "policyVersion": 1,
+          "assessedAt": "2026-11-29T05:09:58.152Z"
+        },
+        "protection": null
+      }
+    },
+    {
+      "step": "Binance spot SELL back: confirm → FILLED",
+      "result": "PASS",
+      "detail": {
+        "orderId": "cmx1dra40004i9x2u9btxaq44",
+        "account": "Binance Demo · Spot",
+        "env": "DEMO",
+        "label": null,
+        "instrument": "binance:spot:BTC-USDT",
+        "side": "SELL",
+        "type": "MARKET",
+        "status": "FILLED",
+        "providerOrderId": "87128812054",
+        "filled": "0.00024",
+        "avg": "59412.23",
+        "fills": [
+          {
+            "id": "357680430",
+            "price": "59412.23",
+            "qty": "0.00024",
+            "fee": "0.01425894",
+            "feeAsset": "USDT"
+          }
+        ],
+        "protection": null,
+        "events": [
+          "∅→DRAFT (system)",
+          "DRAFT→VALIDATED (system: risk ALLOW (policy v1))",
+          "VALIDATED→AWAITING_CONFIRMATION (system)",
+          "AWAITING_CONFIRMATION→CONFIRMED (user: confirmed via glasses)",
+          "CONFIRMED→SUBMITTING (system)",
+          "SUBMITTING→FILLED (provider: provider state)"
+        ],
+        "fillTruth": "Reported by the exchange demo environment"
+      }
+    },
+    {
+      "step": "Binance USDⓈ-M BUY $150 BTC 2x + 3% Trade-to-Protect: preview (risk ALLOW, est 59375, expires 2026-11-29T05:10:50.419Z)",
+      "result": "PASS",
+      "detail": {
+        "order": {
+          "accountId": "cmwufadrw000o9xgx4shdcipk",
+          "instrument": "binance:perp:BTC-USDT:USDT",
+          "side": "BUY",
+          "type": "MARKET",
+          "clientOrderId": "helmenpcb5b86a5c012fb398a39",
+          "leverage": "2",
+          "quantity": "0.0025"
+        },
+        "est": {
+          "price": "59375",
+          "notional": "148.4375",
+          "fee": "0.07421875",
+          "slippageBps": "0",
+          "notes": [
+            "Quantity = 150 / 59375 floored to lot 0.0001",
+            "HELM estimate: walked the public book; fee assumes 0.05% taker",
+            "Buying power: available margin reported by the account"
+          ]
+        },
+        "risk": {
+          "verdict": "ALLOW",
+          "findings": [
+            {
+              "rule": "all_checks",
+              "verdict": "ALLOW",
+              "message": "Within all Shield limits"
+            }
+          ],
+          "policyVersion": 1,
+          "assessedAt": "2026-11-29T05:10:05.419Z"
+        },
+        "protection": {
+          "stopOffsetPercent": "3",
+          "estimatedStopPrice": "57593.7",
+          "supported": true,
+          "note": "Stop is sized from ACTUAL fills after entry, and only shown PROTECTED once the exchange lists it"
+        }
+      }
+    },
+    {
+      "step": "Binance USDⓈ-M BUY $150 BTC 2x + 3% Trade-to-Protect: confirm → FILLED",
+      "result": "PASS",
+      "detail": {
+        "orderId": "cmx1drfro00599x2ungqwy46m",
+        "account": "Binance Demo · USDⓈ-M",
+        "env": "DEMO",
+        "label": null,
+        "instrument": "binance:perp:BTC-USDT:USDT",
+        "side": "BUY",
+        "type": "MARKET",
+        "status": "FILLED",
+        "providerOrderId": "28700003918",
+        "filled": "0.0025",
+        "avg": "59375",
+        "fills": [
+          {
+            "id": "562795915",
+            "price": "59375",
+            "qty": "0.0025",
+            "fee": "0.059375",
+            "feeAsset": "USDT"
+          }
+        ],
+        "protection": {
+          "state": "PROTECTED",
+          "stopPrice": "57593.7",
+          "qty": "0.0025",
+          "history": [
+            {
+              "at": "2026-11-29T05:10:09.894Z",
+              "to": "ENTRY_SUBMITTED",
+              "from": null
+            },
+            {
+              "at": "2026-11-29T05:10:09.894Z",
+              "to": "ENTRY_FILLED",
+              "from": "ENTRY_SUBMITTED",
+              "note": "filled 0.0025"
+            },
+            {
+              "at": "2026-11-29T05:10:09.899Z",
+              "to": "PROTECTION_SUBMITTED",
+              "from": "ENTRY_FILLED",
+              "note": "stop 57593.7 for 0.0025"
+            },
+            {
+              "at": "2026-11-29T05:10:10.880Z",
+              "to": "PROTECTED",
+              "from": "PROTECTION_SUBMITTED",
+              "note": "venue lists stop algo:1000000307246514"
+            }
+          ]
+        },
+        "events": [
+          "∅→DRAFT (system)",
+          "DRAFT→VALIDATED (system: risk ALLOW (policy v1))",
+          "VALIDATED→AWAITING_CONFIRMATION (system)",
+          "AWAITING_CONFIRMATION→CONFIRMED (user: confirmed via glasses)",
+          "CONFIRMED→SUBMITTING (system)",
+          "SUBMITTING→FILLED (provider: provider state)"
+        ],
+        "fillTruth": "Reported by the exchange demo environment"
+      }
+    },
+    {
+      "step": "Binance T2P: PROTECTED via Algo Order API",
+      "result": "PASS",
+      "detail": {
+        "state": "PROTECTED",
+        "stopPrice": "57593.7",
+        "protectedQuantity": "0.0025",
+        "history": [
+          {
+            "at": "2026-11-29T05:10:09.894Z",
+            "to": "ENTRY_SUBMITTED",
+            "from": null
+          },
+          {
+            "at": "2026-11-29T05:10:09.894Z",
+            "to": "ENTRY_FILLED",
+            "from": "ENTRY_SUBMITTED",
+            "note": "filled 0.0025"
+          },
+          {
+            "at": "2026-11-29T05:10:09.899Z",
+            "to": "PROTECTION_SUBMITTED",
+            "from": "ENTRY_FILLED",
+            "note": "stop 57593.7 for 0.0025"
+          },
+          {
+            "at": "2026-11-29T05:10:10.880Z",
+            "to": "PROTECTED",
+            "from": "PROTECTION_SUBMITTED",
+            "note": "venue lists stop algo:1000000307246514"
+          }
+        ]
+      }
+    },
+    {
+      "step": "Binance stop cancel → CANCELED",
+      "result": "PASS",
+      "detail": {
+        "orderId": "cmx1drgtp005v9x2u8k1erqxh",
+        "account": "Binance Demo · USDⓈ-M",
+        "env": "DEMO",
+        "label": null,
+        "instrument": "binance:perp:BTC-USDT:USDT",
+        "side": "SELL",
+        "type": "STOP_MARKET",
+        "status": "CANCELED",
+        "providerOrderId": "algo:1000000307246514",
+        "filled": "0",
+        "avg": null,
+        "fills": [],
+        "protection": {
+          "state": "UNPROTECTED",
+          "stopPrice": "57593.7",
+          "qty": "0.0025",
+          "history": [
+            {
+              "at": "2026-11-29T05:10:09.894Z",
+              "to": "ENTRY_SUBMITTED",
+              "from": null
+            },
+            {
+              "at": "2026-11-29T05:10:09.894Z",
+              "to": "ENTRY_FILLED",
+              "from": "ENTRY_SUBMITTED",
+              "note": "filled 0.0025"
+            },
+            {
+              "at": "2026-11-29T05:10:09.899Z",
+              "to": "PROTECTION_SUBMITTED",
+              "from": "ENTRY_FILLED",
+              "note": "stop 57593.7 for 0.0025"
+            },
+            {
+              "at": "2026-11-29T05:10:10.880Z",
+              "to": "PROTECTED",
+              "from": "PROTECTION_SUBMITTED",
+              "note": "venue lists stop algo:1000000307246514"
+            },
+            {
+              "at": "2026-11-29T05:10:11.564Z",
+              "to": "UNPROTECTED",
+              "from": "PROTECTED",
+              "note": "protective stop canceled by user"
+            }
+          ]
+        },
+        "events": [
+          "∅→CONFIRMED (user: part of the confirmed Trade-to-Protect plan)",
+          "CONFIRMED→SUBMITTING (system)",
+          "SUBMITTING→ACCEPTED (provider: provider state)",
+          "ACCEPTED→CANCELED (user: cancel confirmed by venue)"
+        ],
+        "fillTruth": "Reported by the exchange demo environment"
+      }
+    },
+    {
+      "step": "Binance USDⓈ-M reduce-only close (fraction 1 of NET position): preview (risk ALLOW, est 59371.5, expires 2026-11-29T05:11:01.886Z)",
+      "result": "PASS",
+      "detail": {
+        "order": {
+          "accountId": "cmwufadrw000o9xgx4shdcipk",
+          "instrument": "binance:perp:BTC-USDT:USDT",
+          "side": "SELL",
+          "type": "MARKET",
+          "clientOrderId": "helmenp7f6fb99372a3b5a6f169",
+          "reduceOnly": true,
+          "quantity": "0.0025"
+        },
+        "est": {
+          "price": "59371.5",
+          "notional": "148.42875",
+          "fee": "0.074214375",
+          "slippageBps": "0",
+          "notes": [
+            "Closes 100% of the LONG position (reduce-only)",
+            "HELM estimate: walked the public book; fee assumes 0.05% taker",
+            "Buying power: available margin reported by the account"
+          ]
+        },
+        "risk": {
+          "verdict": "ALLOW",
+          "findings": [
+            {
+              "rule": "all_checks",
+              "verdict": "ALLOW",
+              "message": "Within all Shield limits"
+            }
+          ],
+          "policyVersion": 1,
+          "assessedAt": "2026-11-29T05:10:15.942Z"
+        },
+        "protection": null
+      }
+    },
+    {
+      "step": "Binance USDⓈ-M reduce-only close (fraction 1 of NET position): confirm → FILLED",
+      "result": "PASS",
+      "detail": {
+        "orderId": "cmx1drohk006c9x2ufsl8ruhw",
+        "account": "Binance Demo · USDⓈ-M",
+        "env": "DEMO",
+        "label": null,
+        "instrument": "binance:perp:BTC-USDT:USDT",
+        "side": "SELL",
+        "type": "MARKET",
+        "status": "FILLED",
+        "providerOrderId": "28700004071",
+        "filled": "0.0025",
+        "avg": "59371.5",
+        "fills": [
+          {
+            "id": "562795935",
+            "price": "59371.5",
+            "qty": "0.0025",
+            "fee": "0.0593715",
+            "feeAsset": "USDT"
+          }
+        ],
+        "protection": null,
+        "events": [
+          "∅→DRAFT (system)",
+          "DRAFT→VALIDATED (system: risk ALLOW (policy v1))",
+          "VALIDATED→AWAITING_CONFIRMATION (system)",
+          "AWAITING_CONFIRMATION→CONFIRMED (user: confirmed via glasses)",
+          "CONFIRMED→SUBMITTING (system)",
+          "SUBMITTING→FILLED (provider: provider state)"
+        ],
+        "fillTruth": "Reported by the exchange demo environment"
+      }
+    },
+    {
+      "step": "Shield BLOCKs $5000 spot (> max 1000), no confirm token issued",
+      "result": "PASS",
+      "detail": [
+        {
+          "rule": "max_spot_order",
+          "verdict": "BLOCK",
+          "message": "Order $4999.98 exceeds your spot limit",
+          "limit": "1000",
+          "actual": "4999.98"
+        }
+      ]
+    },
+    {
+      "step": "voice: ambiguous buy asks \"Which exchange?\"",
+      "result": "PASS",
+      "detail": {
+        "next": {
+          "screen": "clarify_account",
+          "message": "Which exchange?"
+        },
+        "options": [
+          "Binance Demo · Spot",
+          "Bybit Demo · Unified",
+          "Coinbase Sandbox",
+          "Binance · SIM",
+          "Bybit · SIM"
+        ]
+      }
+    },
+    {
+      "step": "Pulse has ranked real events (fills, protection)",
+      "result": "PASS",
+      "detail": [
+        "ORDER_FILLED s1: SELL 0.0025 BTC @ 59371.5",
+        "ORDER_FILLED s1: BUY 0.0025 BTC @ 59375",
+        "ORDER_FILLED s1: SELL 0.00024 BTC @ 59412.23",
+        "ORDER_FILLED s1: BUY 0.00025 BTC @ 59412.24",
+        "ORDER_FILLED s1: SELL 0.002 BTC @ 59383.8",
+        "ORDER_FILLED s1: BUY 0.002 BTC @ 59364.9",
+        "ORDER_FILLED s1: SELL 0.000252 BTC @ 59397.2",
+        "PROTECTION_ACTIVE s1: BTC stop 57593.7 live at venue"
+      ]
+    }
+  ]
+}

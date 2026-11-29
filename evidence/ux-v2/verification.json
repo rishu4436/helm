@@ -1,0 +1,21 @@
+{
+  "kind": "automated verification (no human participants)",
+  "at": "2026-11-29T10:40:56+05:30",
+  "branch": "feature/helm-ux-v2",
+  "commit_tested": "7a6eb92",
+  "production_touched": false,
+  "results": {
+    "typecheck": "PASS (all packages)",
+    "vitest": { "files": 27, "tests": 352, "passed": 352 },
+    "playwright_local": { "passed": 58, "failed": 0, "skipped": 3, "skipped_reason": "hosted-only smoke; run separately against the preview" },
+    "playwright_hosted_preview": { "passed": 3, "failed": 0, "target": "https://helm-git-feature-helm-ux-v2-rishu4436s-projects.vercel.app" },
+    "api_smoke_preview": { "pass": 11, "fail": 0, "file": "evidence/ux-v2/preview/api-smoke.json" },
+    "mobile_390px": { "pages": 11, "result": "PASS (no horizontal overflow)" },
+    "multiuser_local": { "guests": 25, "pass": 15, "fail": 0, "file": "evidence/ux-v2/multiuser-results.json" },
+    "simulator_flows": { "simulator": "evenhub-simulator 0.9.5", "flows": 8, "passed": 8, "steps": 94, "screens": 74, "dir": "evidence/ux-v2/simulator" },
+    "real_demo_regression": { "venues": ["Binance Demo Spot", "Binance Demo USDS-M", "Bybit Demo Unified"], "pass": 30, "fail": 0, "blocked": 1, "blocked_reason": "OKX logged-in demo: NOT RUN (owner cannot authenticate OKX from India)", "flat_after": true, "file": "evidence/ux-v2/demo-regression-run-2026-11-29T05-10-28-194Z.json" },
+    "okx_logged_in": "NOT RUN",
+    "physical_g2_hardware": "NOT RUN"
+  },
+  "packages": { "helm.ehpk": "v0.2.0, local API", "helm-ux2-preview.ehpk": "v0.2.0, preview API whitelisted", "sha256": "evidence/ux-v2/ehpk/SHA256SUMS.txt" }
+}
