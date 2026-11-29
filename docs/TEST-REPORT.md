@@ -1,5 +1,29 @@
 # Test report
 
+## HELM Agents + Intelligence (branch `feature/helm-agents`, 29 Nov 2026, IST)
+
+Automated runs; no human participants. Only Demo / SIMULATED accounts. No real money. No cloud LLM key was used (none may be developer-funded).
+
+| # | What | Result | Evidence |
+|---|---|---|---|
+| A1 | `pnpm test` (Vitest: engine, API integration on `helm_test`, glasses, AI) | **PASS 465 / 465**, 6 live-only skipped (14:04) | includes 63 agent-engine, 17 agents API, 11 AI API, 16 ai-engine, 137 glasses tests |
+| A2 | `pnpm -r typecheck` | **PASS** (13:55) | — |
+| A3 | Live local Ollama `qwen2.5:1.5b` (`HELM_LIVE_OLLAMA=1 vitest run apps/api/src/ai.ollama.live.test.ts`) | **PASS 6/6** (14:06) | `docs/evidence/ollama-live.json` — connection test, LLM answer, deterministic preview/agent draft, tool-loop answer, safety refusal |
+| A4 | Local Playwright, full companion suite (dev server + local API + Ollama) | **PASS 64 / 64**, 5 hosted-only skipped (14:25) | `evidence/companion/*.png`, `evidence/companion/agents/replay-*.png` |
+| A5 | Hosted preview Playwright (Vercel preview + Render agents preview) | **PASS 4/4** (13:46) | `evidence/agents/hosted/results.md` — server-side agent → proposal → fresh preview → confirm → SIMULATED receipt; wizard → worker evaluates; Ask HELM structured path; Try HELM Basic replay |
+| A6 | Agent → **real Binance Demo** order (local API, owner's Demo key): activate-without-approval refused, proposal prepared by the worker, fresh preview (Shield ALLOW), explicit confirm → FILLED, confirm replay returns the same order, pause stops evaluation, flattened, archived | **PASS** (12:35) | `evidence/agents/acceptance-run.json` |
+| A7 | Hosted preview acceptance (guest, SIMULATED) | **PASS** | `evidence/agents/preview-acceptance-run.json` |
+| A8 | Even Hub simulator 0.9.5 — flow 09 Agents (Home row → opportunity → fresh preview → confirm → SIMULATED receipt; pause/resume) | **PASS** (all steps reached) | `evidence/agents/simulator/run-log-09-agents.json`, `09-*.png` |
+| A9 | Even Hub simulator — flow 10 Ask HELM by voice (Kokoro WAV → simulator mic → local faster-whisper → answer; spoken agent request → draft → approve → running) | **PASS** (structured path, no AI key) | `run-log-10-ask-helm.json`, `10-*.png` |
+| A10 | Multiuser load 10/25/50/100 users (local) | **PASS**: 0 duplicates, 0 orders, 0/740 isolation leaks, 0 errors | `evidence/agents/load-results.json`, `docs/MULTIUSER-TESTING.md` |
+| A11 | Cloud AI providers (OpenAI, Anthropic, Gemini, xAI, Qwen, DeepSeek, Groq, Mistral, OpenRouter, Together, Fireworks) | **NOT RUN live** — mocked protocol tests only | `packages/ai-engine/src/ai.test.ts` |
+| A12 | BYO-key STT (OpenAI / Groq) | **NOT RUN live** — mocked | `apps/api/src/ai.test.ts` |
+| A13 | Physical G2 / human voice for agents & Ask HELM | **NOT RUN** | — |
+| A14 | Docker images / compose | **NOT RUN** (no Docker on this box) | `Dockerfile`, `docker-compose.yml` |
+
+
+## Core trading build (24 Nov 2026)
+
 All times are IST (UTC+5:30), 2026-11-24. Status keys: **PASS · FAIL · BLOCKED · NOT RUN**. Every real-exchange run used **demo endpoints only**. The evidence files are redacted: no key, secret or password appears (each script aborts with `REDACTION FAILURE` if one would).
 
 ## Automated suites
