@@ -29,8 +29,19 @@ if (process.env.HELM_AGENT_WORKER === 'inline') {
   worker = new AgentWorker(app.helmCtx, { mode: 'inline', tickMs: Number(process.env.HELM_AGENT_TICK_MS ?? 5000) })
   await worker.start()
 }
+// Optional free keep-alive (preview only): ping our own PUBLIC URL so the platform proxy sees traffic and a free
+// instance does not idle out while agents should be monitoring. Uses free-tier hours (~720 h/month for one service).
+let keepAlive: NodeJS.Timeout | null = null
+const kaUrl = process.env.HELM_KEEPALIVE_URL
+if (kaUrl && /^https:\/\//.test(kaUrl)) {
+  const everyMs = Math.max(60_000, Number(process.env.HELM_KEEPALIVE_MS ?? 600_000))
+  keepAlive = setInterval(() => { fetch(`${kaUrl.replace(/\/$/, '')}/health`, { signal: AbortSignal.timeout(15_000) }).catch(() => null) }, everyMs)
+  keepAlive.unref()
+  app.log.info({ everyMs }, 'keep-alive enabled')
+}
 const shutdown = async (sig: string) => {
   app.log.info({ sig }, 'shutting down')
+  if (keepAlive) clearInterval(keepAlive)
   await worker?.stop().catch(() => null)
   await app.close().catch(() => null)
   await prisma.$disconnect().catch(() => null)

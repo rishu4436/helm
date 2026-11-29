@@ -149,6 +149,12 @@ describe('HELM Intelligence: LLM tool loop with the user’s key (mocked provide
     const created = await app.inject({ method: 'POST', url: '/v1/agents', headers: H(a), payload: { name: card.data.name, policy: card.data.policy } })
     expect(created.statusCode, created.body).toBe(201)
     expect(created.json().agent.status).toBe('DRAFT')
+    // the conversational path (companion or paired glasses) saves + approves through the same validation
+    const saved = await app.inject({ method: 'POST', url: '/v1/ai/agent-drafts', headers: H(a), payload: { name: 'ETH dip 2', policy: card.data.policy, activate: true } })
+    expect(saved.statusCode, saved.body).toBe(201)
+    expect((await prisma.agent.findUniqueOrThrow({ where: { id: saved.json().id } })).status).toBe('ACTIVE')
+    const bad = await app.inject({ method: 'POST', url: '/v1/ai/agent-drafts', headers: H(a), payload: { name: 'x', policy: { ...card.data.policy, mode: 'auto_execute' }, activate: true } })
+    expect(bad.statusCode).toBe(400)
   })
 
   it('falls back to the next connection, then to deterministic parsing, and enforces daily limits', async () => {

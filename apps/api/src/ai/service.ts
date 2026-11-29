@@ -282,7 +282,8 @@ export function makeTools(ctx: AiCtx, userId: string, channel: string) {
 export async function draftAgentCard(ctx: AiCtx, userId: string, spec: AgentSpec): Promise<ToolOutcome> {
   const accts = await listAccounts(ctx.prisma, ctx.key, ctx.adapters, userId)
   const pick = pickAccount(accts, spec.accountHint, spec.product)
-  const acct = 'account' in pick ? pick.account : 'options' in pick ? pick.options![0]! : null
+  // Ambiguous → default the draft to a HELM-SIMULATED account (the user can change it before approving).
+  const acct = 'account' in pick ? pick.account : 'options' in pick ? (pick.options!.find(a => a.account.environment === 'simulated') ?? pick.options![0]!) : null
   if (!acct) return { result: { error: 'Connect a demo account or start a simulated account first.' } }
   let policy: Record<string, unknown>
   try { policy = specToPolicy(spec, acct.account.id) } catch (e) { return { result: { error: `Unknown template or parameters: ${(e as Error).message.slice(0, 120)}` } } }

@@ -8,6 +8,7 @@ import type { AppCtx } from '../app'
 import { chatTurn, configView, connOf, createConfig, ownedConfig, providerCatalog, resolveBase, revokeConfig, testConfig, updateConfig, usageToday, userStt, type AiCtx } from '../ai/service'
 import { sttFromEnv } from '@helm/voice-engine'
 import { audit } from '../audit'
+import { activateAgent, createAgent } from '../agents/service'
 
 const Limits = z.object({ dailyRequests: z.number().int().min(1).max(5000), dailyTokens: z.number().int().min(1000).max(5_000_000), maxTokensPerReply: z.number().int().min(64).max(4000) }).partial()
 const NewCfg = z.object({ provider: z.string().max(30), label: z.string().max(60).optional(), baseUrl: z.string().max(300).nullish(), model: z.string().min(1).max(120), apiKey: z.string().min(4).max(400).nullish(), sttEnabled: z.boolean().optional(), limits: Limits.optional() })
@@ -65,6 +66,18 @@ export const aiRoutes = (ctx: AppCtx): FastifyPluginAsync => async app => {
     if (!t.text.trim()) return { needsTyping: true, transcript: '', sttProvider: t.provider, message: 'Heard nothing. Try again or type.' }
     const r = await chatTurn(actx, req.userId!, { message: t.text, conversationId: b.conversationId, channel: b.channel ?? (req.deviceId ? 'g2' : 'voice') })
     return send({ transcript: t.text, sttProvider: t.provider, sttLabel: t.label ?? null, ...r })
+  })
+
+  // Save an Ask HELM agent draft from the companion OR the paired glasses. activate=true is the user's explicit approval tap;
+  // the policy is re-validated server-side exactly like Agent Studio, and agents still never execute (they monitor / prepare).
+  app.post('/v1/ai/agent-drafts', { preHandler: any, config: ctx.rl(20) }, async (req, reply) => {
+    const b = z.object({ name: z.string().trim().min(1).max(60), policy: z.record(z.unknown()), activate: z.boolean().default(false) }).parse(req.body)
+    const ac = { prisma, key: ctx.key, adapters: ctx.adapters }
+    const created = await createAgent(ac, req.userId!, { name: b.name, policy: b.policy }) as { agent: { id: string; version?: number } }
+    let activated = false
+    if (b.activate) { await activateAgent(ac, req.userId!, created.agent.id, { approve: true, version: 1 }); activated = true }
+    await audit(prisma, { userId: req.userId, actor: req.deviceId ? 'device' : 'user', action: 'ai.agent_draft.saved', subject: created.agent.id, detail: { activated } })
+    return reply.code(201).send({ id: created.agent.id, activated })
   })
 
   app.get('/v1/ai/conversations', { preHandler: any }, async req => {

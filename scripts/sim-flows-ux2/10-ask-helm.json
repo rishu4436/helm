@@ -1,0 +1,10 @@
+[
+ {"do": "click", "expect": "home", "timeout": 40},
+ {"pick": "^Agents", "expect": "agents"},
+ {"pick": "^Ask HELM", "expect": "ask-listening", "shot": "10-01-ask-listening"},
+ {"play": "tests/fixtures/voice/sim/ask-portfolio-pad.wav", "lead": 2.0, "do": "click", "expect": "ask-answer", "shot": "10-02-answer-portfolio", "timeout": 60, "note": "Kokoro WAV into the simulator mic → local faster-whisper → Ask HELM (no AI key: structured path)"},
+ {"pick": "^Ask a follow-up", "expect": "ask-listening"},
+ {"play": "tests/fixtures/voice/sim/ask-alert-eth-pad.wav", "lead": 2.0, "do": "click", "expect": "ask-answer", "shot": "10-03-answer-agent-draft", "timeout": 60},
+ {"pick": "^Approve & start", "expect": "ask-agent-saved", "shot": "10-04-agent-started"},
+ {"pick": "^Open Agents", "expect": "agents", "shot": "10-05-agents-with-new"}
+]

@@ -1,0 +1,15 @@
+[
+ {"do": "click", "expect": "home", "timeout": 40, "shot": "09-01-home-agents-row"},
+ {"pick": "^Agents", "expect": "agents", "shot": "09-02-agents"},
+ {"pick": "^Review:", "expect": "aprop-", "shot": "09-03-agent-opportunity", "note": "server-side agent prepared it; not an order"},
+ {"pick": "^Get fresh preview", "expect": "review", "shot": "09-04-fresh-preview-review", "timeout": 40},
+ {"pick": "^(Continue to confirm|I reviewed|Review findings)", "shot": "09-05-next"},
+ {"pick": "^I reviewed", "optional": true, "expect": "confirm"},
+ {"select": "^Confirm", "shot": "09-06-confirm-highlighted"},
+ {"do": "click", "expect": "receipt", "shot": "09-07-receipt-simulated", "timeout": 60, "settle": 1.5},
+ {"pick": "^Home", "expect": "home"},
+ {"pick": "^Agents", "expect": "agents"},
+ {"pick": "SIM BTC above 50k", "expect": "agent-", "shot": "09-08-agent-detail"},
+ {"pick": "^Pause this agent", "expect": "agent-", "shot": "09-09-agent-paused"},
+ {"pick": "^Resume this agent", "expect": "agent-", "shot": "09-10-agent-resumed"}
+]

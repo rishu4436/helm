@@ -1,0 +1,108 @@
+{
+ "kind": "automated simulator run (no human participants)",
+ "simulator": "evenhub-simulator 0.9.5",
+ "flow": "10-ask-helm.json",
+ "steps": [
+  {
+   "do": "click",
+   "expect": "home",
+   "from": "splash",
+   "reached": "home-futures"
+  },
+  {
+   "pick": "^Agents",
+   "expect": "agents",
+   "from": "home-futures",
+   "row": "Agents · 1 to review",
+   "index": 1,
+   "reached": "agents"
+  },
+  {
+   "pick": "^Ask HELM",
+   "expect": "ask-listening",
+   "shot": "10-01-ask-listening",
+   "from": "agents",
+   "row": "Ask HELM: create or manage by voice",
+   "index": 5,
+   "reached": "ask-listening"
+  },
+  {
+   "do": "click",
+   "expect": "ask-answer",
+   "shot": "10-02-answer-portfolio",
+   "note": "Kokoro WAV into the simulator mic → local faster-whisper → Ask HELM (no AI key: structured path)",
+   "from": "ask-listening",
+   "played": "ask-portfolio-pad.wav",
+   "reached": "ask-answer"
+  },
+  {
+   "pick": "^Ask a follow-up",
+   "expect": "ask-listening",
+   "from": "ask-answer",
+   "row": "Ask a follow-up",
+   "index": 0,
+   "reached": "ask-listening"
+  },
+  {
+   "do": "click",
+   "expect": "ask-answer",
+   "shot": "10-03-answer-agent-draft",
+   "from": "ask-listening",
+   "played": "ask-alert-eth-pad.wav",
+   "reached": "ask-answer"
+  },
+  {
+   "pick": "^Approve & start",
+   "expect": "ask-agent-saved",
+   "shot": "10-04-agent-started",
+   "from": "ask-answer",
+   "row": "Approve & start this agent",
+   "index": 0,
+   "reached": "ask-agent-saved"
+  },
+  {
+   "pick": "^Open Agents",
+   "expect": "agents",
+   "shot": "10-05-agents-with-new",
+   "from": "ask-agent-saved",
+   "row": "Open Agents",
+   "index": 0,
+   "reached": "agents"
+  }
+ ],
+ "passed": true,
+ "helmConsole": [
+  "[HELM] screen splash startup 35ms img:wordmark=success/31ms",
+  "[HELM] APP_READY",
+  "[HELM] screen home-futures rebuild 22ms img:ribbon=success/19ms",
+  "[HELM] screen agents rebuild 2ms",
+  "[HELM] ask mic open",
+  "[HELM] screen ask-listening rebuild 1ms",
+  "[HELM] screen ask-listening update 2ms",
+  "[HELM] screen ask-listening update 3ms",
+  "[HELM] screen ask-listening update 2ms",
+  "[HELM] screen ask-listening update 4ms",
+  "[HELM] screen ask-listening update 2ms",
+  "[HELM] screen ask-listening update 2ms",
+  "[HELM] screen loading rebuild 2ms",
+  "[HELM] ask \"What is my portfolio worth?\" → deterministic [info]",
+  "[HELM] screen ask-answer rebuild 2ms",
+  "[HELM] ask mic open",
+  "[HELM] screen ask-listening rebuild 1ms",
+  "[HELM] screen ask-listening update 2ms",
+  "[HELM] screen ask-listening update 2ms",
+  "[HELM] screen ask-listening update 2ms",
+  "[HELM] screen ask-listening update 2ms",
+  "[HELM] screen ask-listening update 2ms",
+  "[HELM] screen ask-listening update 1ms",
+  "[HELM] screen ask-listening update 2ms",
+  "[HELM] screen ask-listening update 2ms",
+  "[HELM] screen ask-listening update 2ms",
+  "[HELM] screen loading rebuild 2ms",
+  "[HELM] ask \"Alert me when ETH drops below $2,500.\" → deterministic [agent_draft]",
+  "[HELM] screen ask-answer rebuild 1ms",
+  "[HELM] ask agent approved: ETH below 2,500",
+  "[HELM] screen ask-agent-saved rebuild 2ms",
+  "[HELM] screen agents rebuild 2ms"
+ ]
+}

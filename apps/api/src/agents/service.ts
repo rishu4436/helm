@@ -101,6 +101,8 @@ async function setStatus(ctx: AgentCtx, userId: string, id: string, to: AgentSta
   if (!canTransition(a.status as AgentStatus, to)) throw httpErr(409, 'INVALID_TRANSITION', `Cannot change an agent from ${a.status} to ${to}`)
   const u = await ctx.prisma.agent.update({ where: { id }, data: { status: to, ...(to !== 'ACTIVE' ? { runState: 'IDLE', leaseOwner: null, leaseUntil: null } : {}), ...extra } })
   await decision(ctx.prisma, u, kind, msg)
+  // An archived/disabled agent's open opportunities are withdrawn (they stay in history as EXPIRED).
+  if (to === 'ARCHIVED' || to === 'DISABLED') await ctx.prisma.agentProposal.updateMany({ where: { agentId: id, userId, status: { in: ['OPEN', 'REVIEWING', 'BLOCKED'] } }, data: { status: 'EXPIRED' } })
   await audit(ctx.prisma, { userId, actor: 'user', action: `agent.${kind.toLowerCase()}`, subject: id, detail: {} })
   return agentView(u)
 }
