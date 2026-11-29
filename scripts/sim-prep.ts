@@ -9,9 +9,14 @@ for (const step of process.argv.slice(2)) {
     const accts = (await s.call('GET', '/v1/accounts')).body.accounts as Array<{ id: string; alias: string; environment: string }>
     const sim = accts.find(a => /Bybit/.test(a.alias) && /SIM/i.test(a.alias))
     if (!sim) throw new Error('no Bybit · SIM account')
-    const pf = (await s.call('GET', '/v1/portfolio')).body
+    const pf = (await s.call('GET', '/v1/portfolio')).body.portfolio
     const open = (pf.positions ?? []).filter((p: any) => p.accountId === sim.id)
     console.log('sim positions before', open.map((p: any) => `${p.instrumentId} ${p.side} ${p.quantity}`))
+    if (step === 'flat-sim') for (const p of open) {
+      const pv = await s.call('POST', '/v1/trade/preview', { accountId: sim.id, instrumentId: p.instrumentId, side: p.side === 'LONG' ? 'SELL' : 'BUY', quantity: String(p.quantity), reduceOnly: true })
+      const cf = await s.call('POST', '/v1/trade/confirm', { proposalId: pv.body.proposalId, confirmToken: pv.body.confirmToken, idempotencyKey: randomUUID(), via: 'companion' })
+      console.log('closed (reduce-only, SIMULATED)', p.instrumentId, pv.status, cf.status, cf.body.receipt?.status)
+    }
     if (step === 'unprotected-sim' && !open.length) {
       const pv = await s.call('POST', '/v1/trade/preview', { accountId: sim.id, asset: 'BTC', product: 'perp', side: 'BUY', notional: '120', leverage: '2' })
       const cf = await s.call('POST', '/v1/trade/confirm', { proposalId: pv.body.proposalId, confirmToken: pv.body.confirmToken, idempotencyKey: randomUUID(), via: 'companion' })

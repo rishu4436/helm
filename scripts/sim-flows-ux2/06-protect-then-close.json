@@ -1,0 +1,100 @@
+[
+ {
+  "do": "click",
+  "expect": "home",
+  "timeout": 40,
+  "shot": "06-01-home-unprotected-alert-row1"
+ },
+ {
+  "pick": "no stop",
+  "expect": "event",
+  "shot": "06-02-alert"
+ },
+ {
+  "pick": "^Add protection",
+  "expect": "protect-pick",
+  "shot": "06-03-stop-distance"
+ },
+ {
+  "pick": "3%",
+  "expect": "review",
+  "shot": "06-04-protect-review",
+  "timeout": 40
+ },
+ {
+  "pick": "^Review findings",
+  "expect": "findings",
+  "shot": "06-05-findings"
+ },
+ {
+  "pick": "^I reviewed",
+  "expect": "confirm",
+  "shot": "06-06-confirm-stop-cancel-default"
+ },
+ {
+  "select": "^Confirm",
+  "shot": "06-07-confirm-stop-highlighted"
+ },
+ {
+  "do": "click",
+  "expect": "receipt",
+  "shot": "06-08-receipt-protected",
+  "timeout": 60,
+  "settle": 2
+ },
+ {
+  "pick": "^Home",
+  "expect": "home",
+  "shot": "06-09-home-no-alert"
+ },
+ {
+  "pick": "^Positions",
+  "expect": "positions",
+  "shot": "06-10-positions"
+ },
+ {
+  "pick": "BTC",
+  "expect": "focus",
+  "shot": "06-11-position-protected"
+ },
+ {
+  "pick": "^Close position",
+  "expect": "review",
+  "shot": "06-12-close-review-reduce-only",
+  "timeout": 40
+ },
+ {
+  "pick": "^Review findings",
+  "expect": "findings",
+  "optional": true
+ },
+ {
+  "pick": "^I reviewed",
+  "expect": "confirm",
+  "optional": true
+ },
+ {
+  "pick": "^Continue to confirm",
+  "expect": "confirm",
+  "optional": true
+ },
+ {
+  "shot": "06-13-confirm-close"
+ },
+ {
+  "select": "^Confirm",
+  "shot": "06-14-confirm-close-highlighted"
+ },
+ {
+  "do": "click",
+  "expect": "receipt",
+  "shot": "06-15-receipt-flat-orphan-stop-canceled",
+  "timeout": 60,
+  "settle": 2.5
+ },
+ {
+  "pick": "^Home",
+  "expect": "home",
+  "shot": "06-16-home-flat"
+ }
+]

@@ -1,0 +1,56 @@
+[
+ {
+  "do": "click",
+  "expect": "home",
+  "timeout": 40
+ },
+ {
+  "pick": "^Trade",
+  "expect": "build-asset",
+  "shot": "05-01-pick-asset"
+ },
+ {
+  "pick": "^BTC",
+  "expect": "build-account",
+  "shot": "05-02-pick-account"
+ },
+ {
+  "pick": "^Binance \u00b7 SIM",
+  "shot": "05-03-market-direction"
+ },
+ {
+  "pick": "^Buy BTC",
+  "shot": "05-05-size"
+ },
+ {
+  "pick": "^\\$25",
+  "expect": "review",
+  "shot": "05-05-review",
+  "timeout": 40
+ },
+ {
+  "pick": "^Review findings",
+  "shot": "05-06-findings"
+ },
+ {
+  "pick": "^I reviewed",
+  "expect": "confirm",
+  "shot": "05-07-confirm-cancel-default"
+ },
+ {
+  "select": "^Confirm",
+  "shot": "05-08-confirm-highlighted"
+ },
+ {
+  "do": "click",
+  "expect": "receipt",
+  "shot": "05-09-receipt-simulated",
+  "timeout": 60,
+  "settle": 1.5
+ },
+ {
+  "pick": "^Home",
+  "expect": "home",
+  "shot": "05-10-home-after"
+ }
+]

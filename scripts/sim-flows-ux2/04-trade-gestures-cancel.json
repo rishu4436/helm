@@ -1,0 +1,46 @@
+[
+ {
+  "do": "click",
+  "expect": "home",
+  "timeout": 40
+ },
+ {
+  "pick": "^Trade",
+  "expect": "build-asset",
+  "shot": "04-01-pick-asset"
+ },
+ {
+  "pick": "^ETH",
+  "expect": "build-account",
+  "shot": "04-02-pick-account"
+ },
+ {
+  "pick": "^Binance \u00b7 SIM",
+  "shot": "04-03-market-direction"
+ },
+ {
+  "pick": "^Buy ETH",
+  "shot": "04-04-size"
+ },
+ {
+  "pick": "^\\$25",
+  "expect": "review",
+  "shot": "04-05-review",
+  "timeout": 40
+ },
+ {
+  "pick": "^Review findings",
+  "shot": "04-06-findings"
+ },
+ {
+  "pick": "^I reviewed",
+  "expect": "confirm",
+  "shot": "04-07-confirm-cancel-default"
+ },
+ {
+  "do": "click",
+  "shot": "04-08-cancelled-nothing-sent",
+  "note": "tap with the default highlight = Cancel",
+  "expect": "home"
+ }
+]

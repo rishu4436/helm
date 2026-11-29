@@ -166,6 +166,8 @@ export class Controller {
     this.clearTick()
     this.view = v
     const spec = v.build()
+    // One-shot status line (e.g. after Cancel) shown in the footer of the next screen only.
+    if (this.flash) { const f = spec.texts.find(t => t.name === 'footer'); if (f) f.text = this.flash; this.flash = null }
     this.stats.renders++
     const list = spec.lists?.find(l => l.capture)
     if (v.items && list && list.items.length !== Math.min(20, v.items.length)) this.log(`WARN item mismatch ${spec.key}: view ${v.items.length} vs list ${list.items.length}`)
@@ -176,6 +178,7 @@ export class Controller {
     return ack
   }
   private clearTick() { if (this.tick !== null) { (this.host.clearInterval ?? clearInterval)(this.tick as never); this.tick = null } }
+  private flash: string | null = null
   async push(v: View) { if (this.view && !this.view.transient) this.stack.push(this.view); return this.show(v) }
   async replace(v: View) { return this.show(v) }
   async replaceRoot(v: View) { this.stack = []; return this.show(v) }
@@ -731,6 +734,7 @@ export class Controller {
   }
   private async cancelReview(p: PreviewResp) {
     this.log('user canceled')
+    this.flash = 'Canceled · nothing was sent'
     const origin = this.originOf.get(p.proposalId) ?? 0
     this.stack.length = Math.min(this.stack.length, origin)
     let prev = this.stack.pop()

@@ -281,6 +281,20 @@ describe('controller · onboarding practice', () => {
   })
 })
 
+describe('controller · cancel feedback', () => {
+  it('Cancel on the confirm screen returns and says nothing was sent, once', async () => {
+    const r = rig(); await r.c.start()
+    await r.tap(/^Trade/); await r.tap(/^ETH/)
+    while (r.c.current?.name?.startsWith('build-')) await r.send({ kind: 'tap', source: 'list', index: 0 })
+    expect(r.c.current?.name).toBe('review')
+    {
+      const i = r.list().findIndex(x => /^Cancel/.test(x)); await r.send({ kind: 'tap', source: 'list', index: i })
+      expect(r.last().texts.find(t => t.name === 'footer')?.text).toMatch(/Canceled · nothing was sent/)
+      await r.send({ kind: 'swipe', dir: 'down' })
+    }
+  })
+})
+
 describe('controller · back stack after a slow load', () => {
   it('Back from a screen opened behind a loading screen returns to the screen it was opened from, not Home', async () => {
     const r = rig({ slow: true }); await r.c.start()

@@ -42,6 +42,7 @@ for st in flow:
     target = st.get('pick') or st.get('select')
     if target:
         idx = next((i for i, r in enumerate(rows) if re.search(target, r)), None)
+        if idx is None and st.get('optional'): rec['skipped'] = 'optional row not present'; log.append(rec); print('SKIP', json.dumps(rec, ensure_ascii=False)); continue
         if idx is None: rec['error'] = f'no row matches {target!r}; rows={rows}'; log.append(rec); failed = True; print('FAIL', json.dumps(rec, ensure_ascii=False)); break
         rec['row'] = rows[idx]; rec['index'] = idx
         for _ in range(idx): inp('down')

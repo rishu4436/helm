@@ -24,6 +24,8 @@ export interface MenuItem<T extends string = string> { id: T; label: string; ref
 
 // ---------- frame helpers ----------
 const HEAD_H = 36, FOOT_Y = H - 36
+/** $28.6k / $1.2M: secondary amounts that must fit one glance line. */
+export const usdShort = (v: number) => Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : Math.abs(v) >= 1e4 ? `$${(v / 1e3).toFixed(1)}k` : `$${Math.round(v).toLocaleString('en-US')}`
 export function head(title: string, ctx: string): TextBox[] {
   return [
     { id: 1, name: 'header', x: 0, y: 0, w: 384, h: HEAD_H, text: title, pad: 4 },
@@ -116,7 +118,7 @@ export function homeScreen(g: Glance, p: PortfolioPayload | null, items: MenuIte
     const l1 = [metrics.includes('value') ? usd(g.primary.valueUsd) : null, metrics.includes('pnl') ? `${term('upnl', c.mode)} ${pnl(g.primary.pnlUsd)}` : null].filter(Boolean).join(' · ')
     const l2 = [metrics.includes('positions') ? `${g.positions} position${g.positions === 1 ? '' : 's'}` : null, metrics.includes('health') ? `${g.healthOk}/${g.healthTotal} accounts OK` : null].filter(Boolean).join(' · ')
     const other = g.scopes.filter(s => s.id !== g.primary!.id)
-    const l3 = g.mode === 'disconnected' ? `Last known values · ${g.healthBad.length} offline` : other.length ? `+ ${other.map(s => `${s.id === 'simulated' ? 'SIM' : 'SANDBOX'} ${usd(s.valueUsd)}`).join(' · ')} (separate)` : g.healthBad.length ? `Offline: ${g.healthBad.slice(0, 2).join(', ')}` : SCOPE_NOTE[g.primary.id]
+    const l3 = g.mode === 'disconnected' ? `Last known values · ${g.healthBad.length} offline` : other.length ? `+ ${other.map(s => `${s.id === 'simulated' ? 'SIM' : other.length > 1 ? 'SBOX' : 'SANDBOX'} ${usdShort(s.valueUsd)}`).join(' · ')}` : g.healthBad.length ? `Offline: ${g.healthBad.slice(0, 2).join(', ')}` : SCOPE_NOTE[g.primary.id]
     glanceText = [l1 || ' ', l2 || ' ', l3].join('\n')
   }
   const texts: TextBox[] = [...head(title, fresh), foot(c.mode === 'pro' ? 'tap: open · 2x: exit' : 'swipe: move · tap: open · double-tap: exit'),
@@ -330,12 +332,12 @@ export function reviewScreen(p: PreviewResp, items: MenuItem[], c: ViewCtx, now 
   const body = [
     `${dir} ${size} · ${prodLabel(s.product)}${p.order.leverage ? ` ${p.order.leverage}x` : ''}`,
     `${p.account.alias} · ${p.account.environmentLabel}`,
-    `≈ ${usd(v.estimatedNotional)} at ${fmtPrice(v.estimatedPrice ? Number(v.estimatedPrice) : null)}${v.requiredMargin ? ` · margin ${usd(v.requiredMargin)}` : ''}`,
+    `≈ ${usd(v.estimatedNotional)} at ${fmtPrice(v.estimatedPrice ? Number(v.estimatedPrice) : null)}`,
     p.order.reduceOnly ? (v.willCancel?.length ? `Reduce-only, then cancels ${v.willCancel.length} stop` : c.mode === 'pro' ? 'Reduce-only' : 'Only reduces or closes, never adds') : v.protection ? `Stop ${v.protection.stopOffsetPercent}% ≈ ${fmtPrice(v.protection.estimatedStopPrice ? Number(v.protection.estimatedStopPrice) : null)}` : 'No protective stop',
     `${p.risk.verdict === 'ALLOW' ? '' : p.risk.verdict === 'WARN' ? '▲ ' : '■ '}${term(p.risk.verdict, c.mode)}`,
   ].join('\n')
   const gfx: Graphic = { kind: 'beforeAfter', label: `${i.asset} exposure (USD)`, before: num(i.currentExposureUsd), after: num(i.proposedExposureUsd) }
-  return detailScreen({ key: 'review', bind: p.proposalId, title: `REVIEW · ${dir} ${s.base}`, context: `${T.envTag(p.account.environmentLabel)} · ${T.secondsLeft(p, now)}s`, body, bodyLines: 5, bodyW: 330, gfx: c.privacy ? undefined : gfx, gfxH: 86, side: c.privacy ? undefined : `fee ≈ ${usd(v.estimatedFee)}`, sideLines: 1, items, hint: c.mode === 'pro' ? 'tap: select · 2x: cancel' : 'swipe: move · tap: select · double-tap: cancel' })
+  return detailScreen({ key: 'review', bind: p.proposalId, title: `REVIEW · ${dir} ${s.base}`, context: `${T.envTag(p.account.environmentLabel)} · ${T.secondsLeft(p, now)}s`, body, bodyLines: 5, bodyW: 330, gfx: c.privacy ? undefined : gfx, gfxH: 86, side: c.privacy ? undefined : `fee ≈ ${usd(v.estimatedFee)}${v.requiredMargin && !p.order.reduceOnly ? `\nmargin ${usd(v.requiredMargin)}` : ''}`, sideLines: v.requiredMargin && !p.order.reduceOnly ? 2 : 1, items, hint: c.mode === 'pro' ? 'tap: select · 2x: cancel' : 'swipe: move · tap: select · double-tap: cancel' })
 }
 function protectReviewScreen(p: PreviewResp, items: MenuItem[], c: ViewCtx, now: number): ScreenSpec {
   const s = sym(p.order.instrument), r = p.preview.recovery

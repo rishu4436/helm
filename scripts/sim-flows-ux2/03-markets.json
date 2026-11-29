@@ -1,33 +1,11 @@
 [
- {
-  "do": "click",
-  "expect": "home",
-  "shot": null,
-  "timeout": 40
- },
- {
-  "pick": "^Markets",
-  "expect": "watchlist",
-  "shot": "03-01-watchlist"
- },
- {
-  "pick": "^BTC",
-  "shot": "03-02-btc-snapshot"
- },
- {
-  "pick": "[Vv]enue|[Cc]ompare",
-  "shot": "03-03-venue-compare"
- },
- {
-  "do": "double_click"
- },
- {
-  "do": "double_click",
-  "expect": "watchlist"
- },
- {
-  "do": "double_click",
-  "expect": "home",
-  "shot": "03-04-back-home"
- }
+ {"do": "click", "expect": "home", "timeout": 40},
+ {"pick": "^Markets", "expect": "watchlist", "shot": "03-01-watchlist-24h"},
+ {"pick": "^BTC", "expect": "market", "shot": "03-02-btc-snapshot-24h-chart", "timeout": 40},
+ {"pick": "^Compare venues", "expect": "venue", "shot": "03-03-venue-compare", "timeout": 40},
+ {"pick": "^Binance", "shot": "03-04-venue-binance"},
+ {"do": "double_click", "expect": "venues"},
+ {"do": "double_click", "expect": "market"},
+ {"do": "double_click", "expect": "watchlist"},
+ {"do": "double_click", "expect": "home", "shot": "03-05-back-home"}
 ]
