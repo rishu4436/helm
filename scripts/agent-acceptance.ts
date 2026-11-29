@@ -3,12 +3,14 @@
  * configure → activate (explicit approval) → worker detects → proposal → fresh preview → explicit confirm → verify → flatten.
  * Never prints tokens or keys. Refuses anything that is not a demo account.
  * Usage: HELM_API=http://localhost:4000 npx tsx scripts/agent-acceptance.ts
+ *        HELM_ACCEPT_GUEST=1 HELM_API=https://<preview> npx tsx scripts/agent-acceptance.ts   (guest + Binance SIMULATED account)
  */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 
 const API = process.env.HELM_API ?? 'http://localhost:4000'
 const OUT = process.env.HELM_EVIDENCE_DIR ?? 'evidence/agents'
-const pw = process.env.HELM_DEMO_PASSWORD ?? readFileSync('.env', 'utf8').split('\n').find(l => l.startsWith('HELM_DEMO_PASSWORD='))!.split('=').slice(1).join('=').trim()
+const GUEST = process.env.HELM_ACCEPT_GUEST === '1'
+const pw = GUEST ? '' : process.env.HELM_DEMO_PASSWORD ?? readFileSync('.env', 'utf8').split('\n').find(l => l.startsWith('HELM_DEMO_PASSWORD='))!.split('=').slice(1).join('=').trim()
 const log: Array<Record<string, unknown>> = []
 const step = (name: string, data: Record<string, unknown> = {}) => { const e = { at: new Date().toISOString(), step: name, ...data }; log.push(e); console.log(`[${e.at}] ${name}`, JSON.stringify(data).slice(0, 300)) }
 let token = ''
@@ -21,11 +23,12 @@ async function call<T = any>(method: string, path: string, body?: unknown): Prom
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 
 async function main() {
-  token = (await call<{ token: string }>('POST', '/v1/auth/login', { email: process.env.HELM_DEMO_EMAIL ?? 'demo@helm.local', password: pw })).token
+  token = GUEST ? (await call<{ token: string }>('POST', '/v1/auth/demo', {})).token : (await call<{ token: string }>('POST', '/v1/auth/login', { email: process.env.HELM_DEMO_EMAIL ?? 'demo@helm.local', password: pw })).token
   const { accounts } = await call<{ accounts: Array<{ id: string; alias: string; provider: string; environment: string; products: string[]; state: string }> }>('GET', '/v1/accounts')
-  const acct = accounts.find(a => a.provider === 'binance' && a.environment === 'demo' && a.products.includes('spot') && a.state === 'CONNECTED')
-  if (!acct) throw new Error('No connected Binance Demo spot account')
-  if (acct.environment !== 'demo') throw new Error('refusing: not a demo account')
+  const want = GUEST ? 'simulated' : 'demo'
+  const acct = accounts.find(a => a.provider === 'binance' && a.environment === want && a.products.includes('spot') && (GUEST || a.state === 'CONNECTED'))
+  if (!acct) throw new Error(`No Binance ${want} spot account`)
+  if (!['demo', 'simulated'].includes(acct.environment)) throw new Error('refusing: not a demo/simulated account')
   step('account', { alias: acct.alias, environment: acct.environment })
   const health = await call('GET', '/v1/agents/worker/health')
   step('worker-health', { status: health.status, workers: health.workers?.length })
@@ -96,5 +99,5 @@ async function main() {
   step('archived', { agentId: id })
 }
 
-main().then(() => { mkdirSync(OUT, { recursive: true }); writeFileSync(`${OUT}/acceptance-run.json`, JSON.stringify({ api: API, steps: log }, null, 2)); console.log('OK') })
-  .catch(e => { mkdirSync(OUT, { recursive: true }); writeFileSync(`${OUT}/acceptance-run.json`, JSON.stringify({ api: API, steps: log, error: String(e.message ?? e) }, null, 2)); console.error('FAILED', e.message); process.exit(1) })
+main().then(() => { mkdirSync(OUT, { recursive: true }); writeFileSync(`${OUT}/${process.env.HELM_ACCEPT_OUT ?? 'acceptance-run'}.json`, JSON.stringify({ api: API, steps: log }, null, 2)); console.log('OK') })
+  .catch(e => { mkdirSync(OUT, { recursive: true }); writeFileSync(`${OUT}/${process.env.HELM_ACCEPT_OUT ?? 'acceptance-run'}.json`, JSON.stringify({ api: API, steps: log, error: String(e.message ?? e) }, null, 2)); console.error('FAILED', e.message); process.exit(1) })

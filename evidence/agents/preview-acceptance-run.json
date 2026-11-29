@@ -1,0 +1,135 @@
+{
+  "api": "https://helm-api-agents-preview.onrender.com",
+  "steps": [
+    {
+      "at": "2026-11-29T07:20:14.536Z",
+      "step": "account",
+      "alias": "Binance (SIMULATED)",
+      "environment": "simulated"
+    },
+    {
+      "at": "2026-11-29T07:20:14.793Z",
+      "step": "worker-health",
+      "status": "HEALTHY",
+      "workers": 2
+    },
+    {
+      "at": "2026-11-29T07:20:15.072Z",
+      "step": "validate",
+      "ok": true,
+      "errors": [],
+      "warnings": [
+        "No protective stop configured: the position would be UNPROTECTED after entry",
+        "This account cannot currently trade; proposals will be blocked until the connection is healthy"
+      ],
+      "summary": [
+        "Monitors BTC spot on 1m candles every 15s",
+        "Condition: Acceptance: BTC close above 1 USDT (fires while true, re-arming after it resets)",
+        "At most 1 triggers, 3600s cooldown, 3 proposals per day",
+        "Prepares a long/buy proposal of $20. Nothing is executed until you review a fresh preview and confirm it.",
+        "Activation does not authorise any future exchange order.",
+        "Pausing or deleting the agent never cancels existing exchange orders or protective stops."
+      ]
+    },
+    {
+      "at": "2026-11-29T07:20:15.535Z",
+      "step": "created",
+      "agentId": "cmx1ierkt0001h63kvpytjszl",
+      "status": "DRAFT",
+      "version": 1
+    },
+    {
+      "at": "2026-11-29T07:20:15.780Z",
+      "step": "activate-without-approval",
+      "refused": true,
+      "status": 400
+    },
+    {
+      "at": "2026-11-29T07:20:16.070Z",
+      "step": "activated",
+      "status": "ACTIVE",
+      "runState": "WAITING"
+    },
+    {
+      "at": "2026-11-29T07:20:21.370Z",
+      "step": "proposal-prepared",
+      "proposalId": "cmx1ievux000eh63kp4d5o6xr",
+      "status": "OPEN",
+      "side": "BUY",
+      "notionalUsd": "19.634439",
+      "triggerPrice": "59489.1",
+      "shield": "ALLOW",
+      "marketDataAt": "2026-11-29T07:19:00.000Z"
+    },
+    {
+      "at": "2026-11-29T07:20:21.748Z",
+      "step": "decision-history",
+      "kinds": [
+        "NOTIFIED",
+        "PROPOSAL_CREATED",
+        "ACTIVATED",
+        "CREATED"
+      ],
+      "orders": "none placed by the agent"
+    },
+    {
+      "at": "2026-11-29T07:20:22.011Z",
+      "step": "notification",
+      "latest": "HELM Agent: Acceptance · BTC demo buy (approval)"
+    },
+    {
+      "at": "2026-11-29T07:20:22.525Z",
+      "step": "fresh-preview",
+      "orderProposalId": "p90e22ca2465f00955db8",
+      "verdict": "ALLOW",
+      "estPrice": "59498.3",
+      "expiresAt": "2026-11-29T07:21:07.375Z",
+      "freshness": "Fresh preview built from current market and account data."
+    },
+    {
+      "at": "2026-11-29T07:20:23.329Z",
+      "step": "confirmed",
+      "orderId": "cmx1iexdi000wh63k9w3e36n4",
+      "status": "FILLED",
+      "providerOrderId": "present",
+      "environment": "simulated",
+      "agentProposalId": "cmx1ievux000eh63kp4d5o6xr"
+    },
+    {
+      "at": "2026-11-29T07:20:23.621Z",
+      "step": "confirm-replay",
+      "sameOrder": true,
+      "replayed": true
+    },
+    {
+      "at": "2026-11-29T07:20:25.895Z",
+      "step": "verified",
+      "status": "FILLED",
+      "filledQuantity": "0.00033",
+      "avgFillPrice": "59498.3"
+    },
+    {
+      "at": "2026-11-29T07:20:26.154Z",
+      "step": "proposal-linked",
+      "status": "EXECUTED",
+      "orderId": "cmx1iexdi000wh63k9w3e36n4"
+    },
+    {
+      "at": "2026-11-29T07:21:01.986Z",
+      "step": "paused-no-activity",
+      "evaluationsBefore": 1,
+      "evaluationsAfter": 1
+    },
+    {
+      "at": "2026-11-29T07:21:04.037Z",
+      "step": "flattened",
+      "status": "FILLED",
+      "filledQuantity": "0.00033"
+    },
+    {
+      "at": "2026-11-29T07:21:04.311Z",
+      "step": "archived",
+      "agentId": "cmx1ierkt0001h63kvpytjszl"
+    }
+  ]
+}

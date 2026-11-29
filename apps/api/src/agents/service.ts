@@ -40,7 +40,7 @@ export async function checkPolicy(prisma: PrismaClient, userId: string, raw: unk
   if (!parsed.success) throw httpErr(400, 'INVALID_POLICY', 'Agent configuration is invalid', { issues: parsed.error.issues.map(i => ({ path: i.path.join('.'), message: i.message })).slice(0, 20) })
   const policy = parsed.data
   const acct = await ownedAccount(prisma, userId, policy.accountId)
-  const v = validatePolicy(policy, { product: policy.instrument?.product ?? null, environment: acct.environment, canTrade: acct.connection.state === 'CONNECTED' })
+  const v = validatePolicy(policy, { product: policy.instrument?.product ?? null, environment: acct.environment, canTrade: acct.environment === 'simulated' || acct.connection.state === 'CONNECTED' })
   if (policy.instrument) {
     if (!productAllowed(acct.accountType, policy.instrument.product)) v.errors.push(`${acct.alias} cannot trade ${policy.instrument.product}`)
     if (!isMdProvider(acct.provider)) v.errors.push(`Market monitoring is not available for ${acct.provider} (no public candle feed in HELM)`)
