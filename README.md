@@ -8,7 +8,7 @@ HELM puts every demo and paper trading account you hold (Binance, Bybit, OKX, Co
 
 Built for the **Heads Up: Even Realities Hackathon** (TVM Ventures × Daos Hub, DoraHacks), **Exchanges & Stocks** track.
 
-**Try it:** [Companion website](https://helm-silk-rho.vercel.app) · [API health](https://helm-api-v8lu.onrender.com/health) · [Source](https://github.com/rishu4436/helm)
+**Try it:** [Companion website](https://helm-silk-rho.vercel.app) (UX 2.0, live) · [API health](https://helm-api-v8lu.onrender.com/health) · [Source](https://github.com/rishu4436/helm)
 
 The hosted site is **demo / paper / sandbox only**. Click **Try the demo** for simulated Binance, Bybit and OKX accounts (labelled SIMULATED, no API keys, nothing sent to any exchange). You can also register and connect your own demo keys. The owner's demo keys are not on the hosted server. Live trading is hard-disabled. Spoken audio on the free hosted API falls back to typed commands or a labelled TEST STT.
 
@@ -81,7 +81,7 @@ evidence/        real run outputs and screenshots
 
 ## Status at a glance
 
-The full table is in [TEST-REPORT](docs/TEST-REPORT.md).
+UX 2.0 is live on the companion and API (29 Nov 2026). Hosting, deployment ids and rollback steps are in [DEPLOYMENT](docs/DEPLOYMENT.md). The full test table is in [TEST-REPORT](docs/TEST-REPORT.md).
 
 - **PASS:** 276 tests; 46 Playwright tests; real Binance Demo and Bybit Demo runs, including Trade-to-Protect recovery (25/25); scripted simulator flows; secret scan (0 leaks).
 - **BLOCKED:** OKX logged in (region).

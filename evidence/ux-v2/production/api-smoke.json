@@ -1,0 +1,63 @@
+{
+  "kind": "automated hosted production smoke (no human participants)",
+  "api": "https://helm-api-v8lu.onrender.com",
+  "companion": "https://helm-silk-rho.vercel.app",
+  "at": "2026-11-29T05:50:35.284Z",
+  "checks": [
+    {
+      "check": "health",
+      "result": "PASS",
+      "detail": "db ok liveTrading false"
+    },
+    {
+      "check": "guest sign-in",
+      "result": "PASS",
+      "detail": "Binance (SIMULATED), Bybit (SIMULATED), OKX (SIMULATED)"
+    },
+    {
+      "check": "portfolio",
+      "result": "PASS",
+      "detail": "holdings 9 keys reportingCurrency,netLiquidationUsd,grossDerivativeExposureUsd,unrealizedPnlUsd,accounts,exposures,valuations,unvaluedAssets,positions,openOrders,asOf,notes,holdings,availableNote"
+    },
+    {
+      "check": "activity",
+      "result": "PASS",
+      "detail": "current,recent,resolved,asOf"
+    },
+    {
+      "check": "preferences",
+      "result": "PASS",
+      "detail": "pro"
+    },
+    {
+      "check": "market snapshot",
+      "result": "PASS",
+      "detail": "Binance Demo klines ticker 59522.75"
+    },
+    {
+      "check": "preview (simulated)",
+      "result": "PASS",
+      "detail": "ALLOW canConfirm true"
+    },
+    {
+      "check": "confirm (simulated)",
+      "result": "PASS",
+      "detail": "FILLED simulated"
+    },
+    {
+      "check": "token single-use",
+      "result": "PASS",
+      "detail": "status 409"
+    },
+    {
+      "check": "voice refuses withdrawal",
+      "result": "PASS",
+      "detail": "reject"
+    },
+    {
+      "check": "OKX simulated connect (no region block)",
+      "result": "PASS",
+      "detail": "status 201"
+    }
+  ]
+}
