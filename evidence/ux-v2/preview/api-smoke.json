@@ -1,0 +1,63 @@
+{
+  "kind": "automated hosted preview smoke (no human participants)",
+  "api": "https://helm-api-ux2-preview.onrender.com",
+  "companion": "https://helm-git-feature-helm-ux-v2-rishu4436s-projects.vercel.app",
+  "at": "2026-11-29T04:45:14.793Z",
+  "checks": [
+    {
+      "check": "health",
+      "result": "PASS",
+      "detail": "db ok liveTrading false"
+    },
+    {
+      "check": "guest sign-in",
+      "result": "PASS",
+      "detail": "Binance (SIMULATED), Bybit (SIMULATED), OKX (SIMULATED)"
+    },
+    {
+      "check": "portfolio",
+      "result": "PASS",
+      "detail": "holdings 9"
+    },
+    {
+      "check": "activity",
+      "result": "PASS",
+      "detail": "current,recent,resolved,asOf"
+    },
+    {
+      "check": "preferences",
+      "result": "PASS",
+      "detail": "pro"
+    },
+    {
+      "check": "market snapshot",
+      "result": "PASS",
+      "detail": "Binance Demo ticker 59285.11"
+    },
+    {
+      "check": "preview (simulated)",
+      "result": "PASS",
+      "detail": "ALLOW canConfirm true"
+    },
+    {
+      "check": "confirm (simulated)",
+      "result": "PASS",
+      "detail": "FILLED simulated"
+    },
+    {
+      "check": "token single-use",
+      "result": "PASS",
+      "detail": "status 409"
+    },
+    {
+      "check": "voice refuses withdrawal",
+      "result": "PASS",
+      "detail": "reject"
+    },
+    {
+      "check": "OKX simulated connect (no region block)",
+      "result": "PASS",
+      "detail": "status 201"
+    }
+  ]
+}
