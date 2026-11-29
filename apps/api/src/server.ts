@@ -13,6 +13,8 @@ const app = await buildApp({
   credentialKey: loadKey(process.env.HELM_CREDENTIAL_KEY),
   logger: true,
   rateLimitMax: process.env.HELM_RATE_LIMIT_MAX ? Number(process.env.HELM_RATE_LIMIT_MAX) : undefined,
+  // Local load tests only (many guests from one IP); ignored in production.
+  rateLimitScale: process.env.NODE_ENV !== 'production' && process.env.HELM_RATE_LIMIT_SCALE ? Number(process.env.HELM_RATE_LIMIT_SCALE) : undefined,
   corsOrigins: defaultCorsOrigins(),
 })
 const port = Number(process.env.PORT ?? process.env.API_PORT ?? 4000)

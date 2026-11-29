@@ -1,0 +1,146 @@
+{
+  "kind": "automated load + race test (no human participants)",
+  "api": "local HELM API (127.0.0.1), Postgres 127.0.0.1:5444 — not hosted",
+  "environment": "HELM-simulated accounts only; nothing sent to any exchange",
+  "guests": 25,
+  "startedAt": "2026-11-29T04:00:35.935Z",
+  "finishedAt": "2026-11-29T04:00:47.728Z",
+  "summary": {
+    "pass": 15,
+    "fail": 0
+  },
+  "checks": [
+    {
+      "name": "25 concurrent guest sign-ins",
+      "result": "PASS",
+      "detail": "25/25 created in 3710 ms; failed provisioning: 0"
+    },
+    {
+      "name": "guest user ids unique",
+      "result": "PASS",
+      "detail": "25 distinct"
+    },
+    {
+      "name": "guest sessions unique",
+      "result": "PASS",
+      "detail": "tokens distinct (values not recorded)"
+    },
+    {
+      "name": "concurrent portfolio/activity/accounts reads",
+      "result": "PASS",
+      "detail": "25/25 guests all 200"
+    },
+    {
+      "name": "no cross-guest account leakage",
+      "result": "PASS",
+      "detail": "0 guests saw an account they do not own"
+    },
+    {
+      "name": "concurrent preference writes isolated",
+      "result": "PASS",
+      "detail": "25/25 read their own value"
+    },
+    {
+      "name": "25 concurrent preview→confirm (simulated)",
+      "result": "PASS",
+      "detail": "25/25 confirmed; statuses FILLED"
+    },
+    {
+      "name": "receipts labelled simulated, never genuine",
+      "result": "PASS",
+      "detail": "every receipt carries the SIMULATED environment"
+    },
+    {
+      "name": "race: one preview confirmed 3× in parallel (distinct keys)",
+      "result": "PASS",
+      "detail": "statuses 409,200,409; codes ALREADY_USED,ok,ALREADY_USED"
+    },
+    {
+      "name": "race: same idempotency key 3× in parallel",
+      "result": "PASS",
+      "detail": "statuses 200,409,409; distinct order ids 1"
+    },
+    {
+      "name": "cross-user confirm rejected",
+      "result": "PASS",
+      "detail": "status 404 NOT_FOUND"
+    },
+    {
+      "name": "cross-user preview on foreign account rejected",
+      "result": "PASS",
+      "detail": "status 404 REQUEST_ERROR"
+    },
+    {
+      "name": "wrong confirm token rejected",
+      "result": "PASS",
+      "detail": "status 403 CONFIRMATION_INVALID"
+    },
+    {
+      "name": "race: parallel ack+dismiss on one item",
+      "result": "PASS",
+      "detail": "statuses 200,200,200,200"
+    },
+    {
+      "name": "invalid session rejected",
+      "result": "PASS",
+      "detail": "status 401"
+    }
+  ],
+  "latency": {
+    "auth.demo": {
+      "n": 25,
+      "p50_ms": 3328,
+      "p95_ms": 3628,
+      "max_ms": 3675
+    },
+    "accounts": {
+      "n": 25,
+      "p50_ms": 127,
+      "p95_ms": 174,
+      "max_ms": 176
+    },
+    "portfolio": {
+      "n": 26,
+      "p50_ms": 1342,
+      "p95_ms": 1852,
+      "max_ms": 1860
+    },
+    "activity": {
+      "n": 26,
+      "p50_ms": 1343,
+      "p95_ms": 1853,
+      "max_ms": 1861
+    },
+    "prefs.put": {
+      "n": 25,
+      "p50_ms": 16,
+      "p95_ms": 17,
+      "max_ms": 17
+    },
+    "prefs.get": {
+      "n": 25,
+      "p50_ms": 7,
+      "p95_ms": 8,
+      "max_ms": 8
+    },
+    "trade.preview": {
+      "n": 29,
+      "p50_ms": 663,
+      "p95_ms": 946,
+      "max_ms": 962
+    },
+    "trade.confirm": {
+      "n": 33,
+      "p50_ms": 976,
+      "p95_ms": 1263,
+      "max_ms": 1325
+    },
+    "activity.ack": {
+      "n": 4,
+      "p50_ms": 5,
+      "p95_ms": 6,
+      "max_ms": 6
+    }
+  },
+  "note": "Rate limits were scaled ×20 for this run (HELM_RATE_LIMIT_SCALE, ignored in production) because all guests share one IP; hosted per-IP limits stay at 5 guest sign-ins / 10 min."
+}
