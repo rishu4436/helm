@@ -29,6 +29,7 @@ export default function Landing() {
           <p className="mt-6 max-w-2xl text-lg text-graphite-300">HELM is a trading command center for your G2 glasses. It connects the exchange accounts you already have, shows the exposure that matters, and turns a spoken command into a previewed, risk-checked order you confirm with a deliberate tap.</p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <TryDemoButton label="Try the demo" />
+            <TryDemoButton className="btn btn-ghost" label="Try HELM Basic · agent replay" to="/agents/replay" testId="try-basic-replay" />
             <a href="#demo" className="btn btn-ghost">Interactive glasses demo</a>
             <Link href="/login?mode=register" className="btn btn-ghost">Create a HELM account</Link>
           </div>

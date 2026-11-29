@@ -1,124 +1,244 @@
 {
-  "at": "2026-11-29T08:07:17.020Z",
+  "at": "2026-11-29T08:10:06.422Z",
   "api": "http://127.0.0.1:4100",
   "worker": "inline (one process, batch 25, perUser 3, concurrency 4, tick 5 s)",
   "levels": [
     {
       "users": 10,
-      "signedIn": 0,
-      "agentsActive": 0,
-      "setupMs": 3628,
-      "rssMbStart": 130,
-      "rssMbEnd": 230,
-      "agentsEvaluated": 0,
+      "signedIn": 10,
+      "agentsActive": 20,
+      "setupMs": 4798,
+      "rssMbStart": 364,
+      "rssMbEnd": 391,
+      "agentsEvaluated": 20,
       "firstEvaluationMs": {
-        "p50": null,
-        "p95": null,
-        "max": null
+        "p50": 2118,
+        "p95": 3556,
+        "max": 3556
       },
-      "evaluationsStored": 0,
-      "proposals": 0,
+      "evaluationsStored": 20,
+      "proposals": 10,
       "duplicateProposalAgents": 0,
       "ordersPlaced": 0,
       "isolation": {
-        "probes": 0,
+        "probes": 40,
         "leaks": 0
       },
       "latencyMs": {
         "guest": {
           "n": 10,
-          "p50": 3033,
-          "p95": 3605
+          "p50": 2994,
+          "p95": 3285
+        },
+        "strategy-from-template": {
+          "n": 10,
+          "p50": 11,
+          "p95": 13
+        },
+        "agent.create": {
+          "n": 20,
+          "p50": 23,
+          "p95": 31
+        },
+        "agent.activate": {
+          "n": 20,
+          "p50": 15,
+          "p95": 24
+        },
+        "ai.chat": {
+          "n": 20,
+          "p50": 311,
+          "p95": 1389
+        },
+        "probe": {
+          "n": 30,
+          "p50": 6,
+          "p95": 12
+        },
+        "probe.list": {
+          "n": 10,
+          "p50": 19,
+          "p95": 22
         }
       },
       "errors": {}
     },
     {
       "users": 25,
-      "signedIn": 0,
-      "agentsActive": 0,
-      "setupMs": 3262,
-      "rssMbStart": 230,
-      "rssMbEnd": 265,
-      "agentsEvaluated": 0,
+      "signedIn": 25,
+      "agentsActive": 50,
+      "setupMs": 3958,
+      "rssMbStart": 391,
+      "rssMbEnd": 393,
+      "agentsEvaluated": 50,
       "firstEvaluationMs": {
-        "p50": null,
-        "p95": null,
-        "max": null
+        "p50": 9815,
+        "p95": 16219,
+        "max": 16862
       },
-      "evaluationsStored": 0,
-      "proposals": 0,
+      "evaluationsStored": 50,
+      "proposals": 25,
       "duplicateProposalAgents": 0,
       "ordersPlaced": 0,
       "isolation": {
-        "probes": 0,
+        "probes": 100,
         "leaks": 0
       },
       "latencyMs": {
         "guest": {
           "n": 25,
-          "p50": 2039,
-          "p95": 3140
+          "p50": 3078,
+          "p95": 3471
+        },
+        "strategy-from-template": {
+          "n": 25,
+          "p50": 31,
+          "p95": 35
+        },
+        "agent.create": {
+          "n": 50,
+          "p50": 37,
+          "p95": 49
+        },
+        "agent.activate": {
+          "n": 50,
+          "p50": 40,
+          "p95": 45
+        },
+        "ai.chat": {
+          "n": 50,
+          "p50": 42,
+          "p95": 48
+        },
+        "probe": {
+          "n": 75,
+          "p50": 10,
+          "p95": 15
+        },
+        "probe.list": {
+          "n": 25,
+          "p50": 23,
+          "p95": 24
         }
       },
       "errors": {}
     },
     {
       "users": 50,
-      "signedIn": 0,
-      "agentsActive": 0,
-      "setupMs": 3776,
-      "rssMbStart": 265,
-      "rssMbEnd": 295,
-      "agentsEvaluated": 0,
+      "signedIn": 50,
+      "agentsActive": 100,
+      "setupMs": 4276,
+      "rssMbStart": 393,
+      "rssMbEnd": 405,
+      "agentsEvaluated": 100,
       "firstEvaluationMs": {
-        "p50": null,
-        "p95": null,
-        "max": null
+        "p50": 10287,
+        "p95": 28619,
+        "max": 29551
       },
-      "evaluationsStored": 0,
-      "proposals": 0,
+      "evaluationsStored": 100,
+      "proposals": 50,
       "duplicateProposalAgents": 0,
       "ordersPlaced": 0,
       "isolation": {
-        "probes": 0,
+        "probes": 200,
         "leaks": 0
       },
       "latencyMs": {
         "guest": {
           "n": 50,
-          "p50": 2421,
-          "p95": 3674
+          "p50": 3261,
+          "p95": 3763
+        },
+        "strategy-from-template": {
+          "n": 50,
+          "p50": 13,
+          "p95": 19
+        },
+        "agent.create": {
+          "n": 100,
+          "p50": 48,
+          "p95": 93
+        },
+        "agent.activate": {
+          "n": 100,
+          "p50": 64,
+          "p95": 71
+        },
+        "ai.chat": {
+          "n": 100,
+          "p50": 71,
+          "p95": 80
+        },
+        "probe": {
+          "n": 150,
+          "p50": 13,
+          "p95": 20
+        },
+        "probe.list": {
+          "n": 50,
+          "p50": 38,
+          "p95": 46
         }
       },
       "errors": {}
     },
     {
       "users": 100,
-      "signedIn": 0,
-      "agentsActive": 0,
-      "setupMs": 3310,
-      "rssMbStart": 295,
-      "rssMbEnd": 360,
-      "agentsEvaluated": 0,
+      "signedIn": 100,
+      "agentsActive": 200,
+      "setupMs": 6819,
+      "rssMbStart": 413,
+      "rssMbEnd": 478,
+      "agentsEvaluated": 200,
       "firstEvaluationMs": {
-        "p50": null,
-        "p95": null,
-        "max": null
+        "p50": 30132,
+        "p95": 67329,
+        "max": 69567
       },
-      "evaluationsStored": 0,
-      "proposals": 0,
+      "evaluationsStored": 200,
+      "proposals": 100,
       "duplicateProposalAgents": 0,
       "ordersPlaced": 0,
       "isolation": {
-        "probes": 0,
+        "probes": 400,
         "leaks": 0
       },
       "latencyMs": {
         "guest": {
           "n": 100,
-          "p50": 2636,
-          "p95": 3232
+          "p50": 3836,
+          "p95": 4183
+        },
+        "strategy-from-template": {
+          "n": 100,
+          "p50": 24,
+          "p95": 42
+        },
+        "agent.create": {
+          "n": 200,
+          "p50": 78,
+          "p95": 296
+        },
+        "agent.activate": {
+          "n": 200,
+          "p50": 92,
+          "p95": 230
+        },
+        "ai.chat": {
+          "n": 200,
+          "p50": 56,
+          "p95": 1791
+        },
+        "probe": {
+          "n": 300,
+          "p50": 24,
+          "p95": 33
+        },
+        "probe.list": {
+          "n": 100,
+          "p50": 71,
+          "p95": 74
         }
       },
       "errors": {}

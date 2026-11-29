@@ -322,3 +322,22 @@ describe('backtest API', () => {
     expect(csv.body).toMatch(/simulated, not exchange fills/)
   })
 })
+
+describe('Try HELM Basic replay', () => {
+  it('runs a labelled deterministic replay without any account, exchange call, or order', async () => {
+    const t = await register('replay@helm.test')
+    const s = await app.inject({ method: 'POST', url: '/v1/agents/strategy-from-template', headers: { authorization: `Bearer ${t}` }, payload: { templateId: 'price_breakout', params: { level: 61000, timeframe: '1m' } } })
+    expect(s.statusCode).toBe(200)
+    calls.length = 0
+    const r = await app.inject({ method: 'POST', url: '/v1/agents/replay', headers: { authorization: `Bearer ${t}` }, payload: { strategy: s.json().strategy ?? s.json(), mode: 'approval', monitoring: { triggerOn: 'edge' } } })
+    expect(r.statusCode).toBe(200)
+    const j = r.json()
+    expect(j.label).toMatch(/REPLAY/)
+    expect(j.events.some((e: { kind: string }) => e.kind === 'PROPOSAL')).toBe(true)
+    expect(calls.length).toBe(0)
+    expect(await prisma.order.count()).toBe(0)
+    expect(await prisma.agentProposal.count()).toBe(0)
+    const again = await app.inject({ method: 'POST', url: '/v1/agents/replay', headers: { authorization: `Bearer ${t}` }, payload: { strategy: s.json().strategy ?? s.json(), mode: 'approval', monitoring: { triggerOn: 'edge' } } })
+    expect(again.json()).toEqual(j)
+  })
+})

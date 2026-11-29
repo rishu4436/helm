@@ -26,6 +26,7 @@ export default function AgentsPage() {
         actions={<>
           <HealthBadge h={db?.worker ?? null} />
           <Btn href="/agents/backtest">Backtest lab</Btn>
+          <Btn href="/agents/replay" testId="open-replay">Replay demo</Btn>
           {db && db.active > 0 && <Btn busy={busy} danger onClick={async () => { setBusy(true); try { await api('/v1/agents/pause-all', { method: 'POST' }) } finally { setBusy(false); reload() } }} testId="pause-all">Pause all agents</Btn>}
           <Btn variant="amber" href="/agents/new" testId="new-agent">New agent</Btn>
         </>} />

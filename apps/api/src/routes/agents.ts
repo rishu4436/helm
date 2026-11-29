@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from 'fastify'
 import type { Prisma } from '@prisma/client'
 import { timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
-import { TEMPLATES, TIMEFRAMES, TF_MS, backtestCsv, buildFromTemplate, runBacktest, StrategySchema, type Timeframe } from '@helm/agent-engine'
+import { TEMPLATES, TIMEFRAMES, TF_MS, backtestCsv, buildFromTemplate, runBacktest, runReplay, AgentPolicySchema, StrategySchema, type Timeframe } from '@helm/agent-engine'
 import { toJsonSafe } from '@helm/portfolio'
 import { simInstruments } from '@helm/connectors'
 import { requireUser, requireUserOrDevice } from '../auth'
@@ -32,6 +32,13 @@ export const agentRoutes = (ctx: AppCtx): FastifyPluginAsync => async app => {
   app.post('/v1/agents/strategy-from-template', { preHandler: any }, async req => {
     const b = z.object({ templateId: z.string().max(40), params: z.record(z.union([z.number(), z.string()])).default({}) }).parse(req.body)
     try { return { strategy: buildFromTemplate(b.templateId, b.params) } } catch (e) { throw httpErr(400, 'INVALID_TEMPLATE', (e as Error).message) }
+  })
+  // Try HELM Basic: run a strategy on the deterministic, clearly-labelled REPLAY series (no exchange, no account, no LLM).
+  app.post('/v1/agents/replay', { preHandler: any, config: ctx.rl(30) }, async req => {
+    const b = z.object({ strategy: StrategySchema, monitoring: z.record(z.unknown()).default({}), mode: z.enum(['monitor', 'advisory', 'approval', 'simulation']).default('monitor') }).parse(req.body)
+    const mon = (AgentPolicySchema as unknown as { shape: { monitoring: { parse(x: unknown): unknown } } }).shape.monitoring.parse({ cooldownSec: 0, ...b.monitoring })
+    if (b.strategy.timeframe !== '1m') b.strategy.timeframe = '1m'
+    return runReplay(b.strategy, mon as never, { canPropose: b.mode === 'approval' || b.mode === 'simulation' })
   })
   app.post('/v1/agents/validate', { preHandler: user, config: ctx.rl(60) }, async req => {
     const b = z.object({ policy: z.unknown() }).parse(req.body)

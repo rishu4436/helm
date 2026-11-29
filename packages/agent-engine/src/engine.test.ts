@@ -257,3 +257,21 @@ describe('backtesting', () => {
     for (const t of r.trades) expect(t.entryTime).toBeGreaterThan(T0 + r.warmupBars * M - M)
   })
 })
+
+describe('deterministic replay (Try HELM Basic)', () => {
+  it('is identical on every run, labelled, and fires a breakout once with edge semantics', async () => {
+    const { replayCandles, runReplay, REPLAY_LABEL } = await import('./replay')
+    const { buildFromTemplate } = await import('./templates')
+    const { AgentPolicySchema } = await import('./schema')
+    expect(replayCandles()).toEqual(replayCandles())
+    const s = buildFromTemplate('price_breakout', { level: 61000, timeframe: '1m' })
+    const mon = (AgentPolicySchema as any).shape?.monitoring?.parse?.({ triggerOn: 'edge', cooldownSec: 0 }) ?? { intervalSec: 60, startAt: null, expiresAt: null, triggerOn: 'edge', rearm: true, cooldownSec: 0, maxTriggers: 10, consecutive: 1 }
+    const r = runReplay(s as any, mon, { canPropose: true })
+    expect(r.label).toBe(REPLAY_LABEL)
+    expect(r.events.filter(e => e.kind === 'TRIGGERED').length).toBeGreaterThanOrEqual(1)
+    const first = r.events[0]!
+    expect(first.price).toBeGreaterThan(61000)
+    expect(r.frames[first.i - 1]!.close).toBeLessThanOrEqual(61000 + 200)
+    expect(r.events.some(e => e.kind === 'PROPOSAL')).toBe(true)
+  })
+})
