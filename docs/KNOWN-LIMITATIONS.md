@@ -48,3 +48,7 @@ Stated plainly; none of these are hidden in the UI.
 - **Capacity** measured on this box only (100 users / 200 agents OK; first evaluation p95 67 s at that backlog). Hosted capacity is lower and was not load-tested.
 - **Docker artifacts** (`Dockerfile`, `docker-compose.yml`) are not build-verified here (no Docker on this machine).
 - **Physical G2 hardware and human voice:** NOT RUN for agents/Ask HELM (simulator + synthetic speech only).
+- **AI connections created before the audit fixes** are `UNTESTED` and answer-only until the user presses Test (capability probes). Small models may be rated `LIMITED`; local qwen2.5:1.5b passed all three probes (`FULL`).
+- **Agent default max total exposure** is now $10,000 (was lower) because the confirm-time exposure check counts the whole simulated account (~$5.4k seeded).
+- **Hosted pause race** is verified black-box (pauses at random times across worker ticks); the exact mid-evaluation interleaving is proven by deterministic unit tests with a commit hook.
+- **Local `helm_load` database** was accidentally used as a Prisma shadow DB during the audit work and its load-test data was wiped (schema re-applied); re-run `scripts/agents-load.ts` to regenerate.
