@@ -4,7 +4,7 @@
       "/usr/local/lib/nodejs/node",
       "/workspace/helm/node_modules/.pnpm/@playwright+test@1.65.1/node_modules/@playwright/test/cli.js",
       "test",
-      "e2e/agents.spec.ts"
+      "e2e/agents-hosted.spec.ts"
     ],
     "configFile": "/workspace/helm/apps/companion/playwright.config.ts",
     "rootDir": "/workspace/helm/apps/companion/e2e",
@@ -56,7 +56,7 @@
         "testMatch": {},
         "timeout": 120000,
         "use": {
-          "baseURL": "http://localhost:3000",
+          "baseURL": "https://helm-git-feature-helm-agents-rishu4436s-projects.vercel.app",
           "viewport": {
             "width": 1440,
             "height": 900
@@ -96,20 +96,20 @@
   },
   "suites": [
     {
-      "title": "agents.spec.ts",
-      "file": "agents.spec.ts",
+      "title": "agents-hosted.spec.ts",
+      "file": "agents-hosted.spec.ts",
       "column": 0,
       "line": 0,
       "specs": [],
       "suites": [
         {
-          "title": "HELM Agent Studio",
-          "file": "agents.spec.ts",
-          "line": 4,
+          "title": "hosted agents",
+          "file": "agents-hosted.spec.ts",
+          "line": 20,
           "column": 6,
           "specs": [
             {
-              "title": "wizard creates, approves and activates a Sentinel; dashboard + detail explain it",
+              "title": "server-side agent prepares an opportunity; UI review builds a fresh preview; explicit confirm → SIMULATED receipt linked to the agent",
               "ok": true,
               "tags": [],
               "tests": [
@@ -124,12 +124,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 23510,
+                      "duration": 13398,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-11-29T07:08:01.252Z",
+                      "startTime": "2026-11-29T07:21:53.475Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -137,13 +137,13 @@
                   "status": "expected"
                 }
               ],
-              "id": "fcd05be8fc742383364a-2d2a9c3884260facac1d",
-              "file": "agents.spec.ts",
-              "line": 5,
+              "id": "2c47f2fe3367b9fc0637-be58ea511cef375d83e9",
+              "file": "agents-hosted.spec.ts",
+              "line": 23,
               "column": 3
             },
             {
-              "title": "custom no-code rule builder validates and blocks unsafe config",
+              "title": "wizard on the hosted preview creates and activates a Sentinel; worker evaluates it",
               "ok": true,
               "tags": [],
               "tests": [
@@ -158,12 +158,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 3795,
+                      "duration": 28874,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-11-29T07:08:24.880Z",
+                      "startTime": "2026-11-29T07:22:06.983Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -171,43 +171,9 @@
                   "status": "expected"
                 }
               ],
-              "id": "fcd05be8fc742383364a-c1daacd30e343fcc781f",
-              "file": "agents.spec.ts",
-              "line": 45,
-              "column": 3
-            },
-            {
-              "title": "backtest lab runs a historical backtest on public candles",
-              "ok": true,
-              "tags": [],
-              "tests": [
-                {
-                  "timeout": 120000,
-                  "annotations": [],
-                  "expectedStatus": "passed",
-                  "projectId": "",
-                  "projectName": "",
-                  "results": [
-                    {
-                      "workerIndex": 0,
-                      "parallelIndex": 0,
-                      "status": "passed",
-                      "duration": 3803,
-                      "errors": [],
-                      "stdout": [],
-                      "stderr": [],
-                      "retry": 0,
-                      "startTime": "2026-11-29T07:08:28.682Z",
-                      "annotations": [],
-                      "attachments": []
-                    }
-                  ],
-                  "status": "expected"
-                }
-              ],
-              "id": "fcd05be8fc742383364a-c9196427bba90c372b51",
-              "file": "agents.spec.ts",
-              "line": 66,
+              "id": "2c47f2fe3367b9fc0637-6a681a6b65eb3dc30d67",
+              "file": "agents-hosted.spec.ts",
+              "line": 50,
               "column": 3
             }
           ]
@@ -217,9 +183,9 @@
   ],
   "errors": [],
   "stats": {
-    "startTime": "2026-11-29T07:08:00.888Z",
-    "duration": 31640.809999999998,
-    "expected": 3,
+    "startTime": "2026-11-29T07:21:53.076Z",
+    "duration": 42861.926,
+    "expected": 2,
     "skipped": 0,
     "unexpected": 0,
     "flaky": 0
