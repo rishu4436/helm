@@ -1,0 +1,127 @@
+{
+  "at": "2026-11-29T08:07:17.020Z",
+  "api": "http://127.0.0.1:4100",
+  "worker": "inline (one process, batch 25, perUser 3, concurrency 4, tick 5 s)",
+  "levels": [
+    {
+      "users": 10,
+      "signedIn": 0,
+      "agentsActive": 0,
+      "setupMs": 3628,
+      "rssMbStart": 130,
+      "rssMbEnd": 230,
+      "agentsEvaluated": 0,
+      "firstEvaluationMs": {
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "evaluationsStored": 0,
+      "proposals": 0,
+      "duplicateProposalAgents": 0,
+      "ordersPlaced": 0,
+      "isolation": {
+        "probes": 0,
+        "leaks": 0
+      },
+      "latencyMs": {
+        "guest": {
+          "n": 10,
+          "p50": 3033,
+          "p95": 3605
+        }
+      },
+      "errors": {}
+    },
+    {
+      "users": 25,
+      "signedIn": 0,
+      "agentsActive": 0,
+      "setupMs": 3262,
+      "rssMbStart": 230,
+      "rssMbEnd": 265,
+      "agentsEvaluated": 0,
+      "firstEvaluationMs": {
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "evaluationsStored": 0,
+      "proposals": 0,
+      "duplicateProposalAgents": 0,
+      "ordersPlaced": 0,
+      "isolation": {
+        "probes": 0,
+        "leaks": 0
+      },
+      "latencyMs": {
+        "guest": {
+          "n": 25,
+          "p50": 2039,
+          "p95": 3140
+        }
+      },
+      "errors": {}
+    },
+    {
+      "users": 50,
+      "signedIn": 0,
+      "agentsActive": 0,
+      "setupMs": 3776,
+      "rssMbStart": 265,
+      "rssMbEnd": 295,
+      "agentsEvaluated": 0,
+      "firstEvaluationMs": {
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "evaluationsStored": 0,
+      "proposals": 0,
+      "duplicateProposalAgents": 0,
+      "ordersPlaced": 0,
+      "isolation": {
+        "probes": 0,
+        "leaks": 0
+      },
+      "latencyMs": {
+        "guest": {
+          "n": 50,
+          "p50": 2421,
+          "p95": 3674
+        }
+      },
+      "errors": {}
+    },
+    {
+      "users": 100,
+      "signedIn": 0,
+      "agentsActive": 0,
+      "setupMs": 3310,
+      "rssMbStart": 295,
+      "rssMbEnd": 360,
+      "agentsEvaluated": 0,
+      "firstEvaluationMs": {
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "evaluationsStored": 0,
+      "proposals": 0,
+      "duplicateProposalAgents": 0,
+      "ordersPlaced": 0,
+      "isolation": {
+        "probes": 0,
+        "leaks": 0
+      },
+      "latencyMs": {
+        "guest": {
+          "n": 100,
+          "p50": 2636,
+          "p95": 3232
+        }
+      },
+      "errors": {}
+    }
+  ]
+}
