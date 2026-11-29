@@ -230,6 +230,6 @@ Playwright safety: no test confirms on a demo exchange. The terminal test previe
 - Preview: Vercel preview + Render free (inline worker, keep-alive) + Neon branch. Production unchanged.
 
 
-### 2026-11-29 14:30–14:58 IST: production go-live
+### 2026-11-29 14:30–14:50 IST: production go-live
 - Migrations `helm_agents` + `helm_intelligence` applied to Neon `main` first (~14:30), then `main` → `6d5f4d9` (14:31:52), Vercel `dpl_DqpzBxFd3r4tFZdupzpeBLwaUMhe` READY 14:33:58, Render `dep-dc5ukb4o3iic73djd5jg` live 14:34:21 (`HELM_AGENT_WORKER=inline`, admin token set, keep-alive base URL).
 - Smoke all PASS (`evidence/agents/production/results.md`). Production Neon password not rotated (not approved).

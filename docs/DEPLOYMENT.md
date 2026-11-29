@@ -1,6 +1,6 @@
 # Deployment
 
-**Current status (29 Nov 2026, 14:58 IST):** **HELM Agents + Intelligence are live** on the production companion and API (on top of UX 2.0), with the inline agent worker running. Live trading stays off; agents never execute without an explicit user confirm. `helm.ehpk` has been built but **not uploaded** to Even Hub. The UX 2.0 preview services are still up and were not removed.
+**Current status (29 Nov 2026, 14:50 IST):** **HELM Agents + Intelligence are live** on the production companion and API (on top of UX 2.0), with the inline agent worker running. Live trading stays off; agents never execute without an explicit user confirm. `helm.ehpk` has been built but **not uploaded** to Even Hub. The UX 2.0 preview services are still up and were not removed.
 
 | | |
 |---|---|
@@ -22,7 +22,7 @@ Production is commit `6d5f4d9` (`feature/helm-agents` fast-forwarded into `main`
 
 Keep-alive (so the inline agent worker keeps running on the free plan): the API pings its own `/health` every 10 min (`HELM_KEEPALIVE_URL`), and `.github/workflows/keepalive.yml` pings production `/health` every 10 min as a backup. The agents preview API keep-alive is set to `off` (deploy `dep-dc5ukc95efls7392svk0`) so production + preview do not exceed the shared 750 free instance hours per month. Emergency stop: `HELM_AGENT_KILL_SWITCH=true` or `POST /v1/admin/agents/kill-switch` with the `x-helm-admin-token` header (404 without it).
 
-Production smoke after go-live (14:36–14:58 IST): see `evidence/agents/production/results.md`. All PASS: health + worker, API smoke 13/13, agent acceptance on Binance SIMULATED, Playwright hosted 9/9 (hosted smoke, agents flow, Try HELM Basic replay, Ask HELM, OKX form).
+Production smoke after go-live (14:36–14:50 IST): see `evidence/agents/production/results.md`. All PASS: health + worker, API smoke 13/13, agent acceptance on Binance SIMULATED, Playwright hosted 9/9 (hosted smoke, agents flow, Try HELM Basic replay, Ask HELM, OKX form).
 
 **Rollback for this release:** Vercel → `dpl_8zFuWhpnXwUX2HzDiqPcbFRCz3nm`, Render → `dep-dc5rou17lnhs73d3gvr0` (previous UX 2.0 release below). The new tables can stay; the older code ignores them.
 
