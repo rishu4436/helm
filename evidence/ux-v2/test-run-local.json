@@ -1,0 +1,8 @@
+{
+  "kind": "automated test run (no human participants)",
+  "at": "2026-11-29T09:38:08+05:30",
+  "commit": "651dcdc",
+  "typecheck": "PASS (all packages)",
+  "vitest": { "files": 27, "tests": 350, "passed": 350, "failed": 0 },
+  "playwright_local": { "passed": 58, "failed": 0, "skipped": 3, "skipped_reason": "hosted-smoke.spec.ts only runs with HELM_HOSTED_SMOKE=1 against a hosted URL", "report": "evidence/ux-v2/browser/playwright-report.json" }
+}
