@@ -5,7 +5,7 @@ import { validateSpec, utf8Len, type ScreenSpec } from '../layout'
 import { sanitize, type RenderAck } from '../render'
 import { toInput } from './events'
 
-function rig(opts: { kind?: 'sample' | 'practice'; failKey?: string; backend?: SampleBackend } = {}) {
+function rig(opts: { kind?: 'sample' | 'practice'; failKey?: string; backend?: SampleBackend; slow?: boolean } = {}) {
   let t = Date.parse('2026-11-25T10:00:00Z')
   const shown: ScreenSpec[] = []
   const logs: string[] = []
@@ -23,7 +23,8 @@ function rig(opts: { kind?: 'sample' | 'practice'; failKey?: string; backend?: S
     exit: () => logs.push('EXIT'),
     log: m => logs.push(m),
     now: () => t,
-    setTimeout: () => null, clearTimeout: () => undefined, setInterval: () => null, clearInterval: () => undefined,
+    // slow: the 350 ms loading screen fires at once, as on a real network
+    setTimeout: (fn: () => void) => { if (opts.slow) fn(); return null }, clearTimeout: () => undefined, setInterval: () => null, clearInterval: () => undefined,
   }
   const b = opts.backend ?? new SampleBackend(opts.kind ?? 'sample', {}, () => t)
   const c = new Controller(b, host)
@@ -277,6 +278,19 @@ describe('controller · onboarding practice', () => {
     await r.tap(/Finish practice/)
     expect(r.c.backend.kind).toBe('sample')
     expect(r.c.current?.name).toBe('ob-finish')
+  })
+})
+
+describe('controller · back stack after a slow load', () => {
+  it('Back from a screen opened behind a loading screen returns to the screen it was opened from, not Home', async () => {
+    const r = rig({ slow: true }); await r.c.start()
+    await r.tap(/^Portfolio/)
+    const from = r.c.current?.name
+    expect(from).toMatch(/^portfolio-/)
+    await r.tap(/^Holdings/)
+    expect(r.c.current?.name).toMatch(/^holdings/)
+    await r.send({ kind: 'double' })
+    expect(r.c.current?.name).toBe(from)
   })
 })
 

@@ -1,0 +1,12 @@
+[
+ {"do": "click", "expect": "home", "shot": "02-01-home-glance", "timeout": 40, "note": "Home is the glance: value, P/L, health, top alert as row 1"},
+ {"pick": "^Portfolio", "expect": "portfolio", "shot": "02-02-portfolio-demo-exchanges"},
+ {"pick": "^Holdings", "expect": "holdings", "shot": "02-03-holdings"},
+ {"do": "double_click", "expect": "portfolio"},
+ {"pick": "^Switch to HELM simulated", "expect": "portfolio", "shot": "02-04-portfolio-simulated-scope"},
+ {"pick": "^Positions", "expect": "positions", "shot": "02-05-positions"},
+ {"pick": "BTC", "expect": "focus", "shot": "02-06-position-detail"},
+ {"do": "double_click", "expect": "positions"},
+ {"do": "double_click", "expect": "portfolio"},
+ {"do": "double_click", "expect": "home", "shot": "02-07-back-home"}
+]

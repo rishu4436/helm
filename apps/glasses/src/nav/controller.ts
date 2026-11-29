@@ -210,7 +210,12 @@ export class Controller {
       return r
     } finally {
       ;(this.host.clearTimeout ?? clearTimeout)(timer as never)
-      if (this.loadSeq === seq) { this.busy = false; if (shown) this.stack.pop() }
+      if (this.loadSeq === seq) {
+        this.busy = false
+        // The loading screen pushed prevView; take it back off and make it current again, so the next push
+        // stacks the screen we came from (otherwise Back after a slow load skipped straight to Home).
+        if (shown) { const p = this.stack.pop(); if (p && this.view?.name === 'loading') this.view = p }
+      }
     }
   }
   private async open(label: string, make: () => Promise<View> | View, mode: 'push' | 'replace' = 'push') {

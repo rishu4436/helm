@@ -148,6 +148,8 @@ export class Renderer {
     const ack: RenderAck = { ...base, ok: true, mode, ms: now() - t0 }
     this.last = ack
     this.log(`[HELM] screen ${spec.key} ${mode} ${Math.round(ack.ms)}ms${ack.degraded ? ' degraded' : ''}${base.images.length ? ` img:${base.images.map(i => `${i.name}=${i.result}/${Math.round(i.ms)}ms`).join(',')}` : ''}`)
+    // Automation aid (simulator runs): the visible list rows, so scripted flows can pick rows by label.
+    for (const l of spec.lists ?? []) this.log(`[HELM] list ${spec.key} ${l.name}: ${l.items.join(' ¦ ')}`)
     return ack
   }
 
