@@ -8,7 +8,7 @@ Stated plainly; none of these are hidden in the UI.
 - **Human voice:** only synthetic Kokoro TTS speech was tested, including through the simulator microphone via a virtual audio source. STT is English only (`base.en`).
 - **OKX logged in:** BLOCKED (region: India). The OKX adapter is tested with mocks and public endpoints only, and Trade-to-Protect stops are not wired for OKX.
 - **IBKR paper** (gateway) and **Alpaca paper:** NOT RUN live.
-- **Public deployment:** none. Everything is local.
+- **Public deployment:** production runs UX 2.0 (see DEPLOYMENT). HELM Agents/Intelligence are on preview services only.
 
 ## Product gaps
 
@@ -34,3 +34,17 @@ Stated plainly; none of these are hidden in the UI.
 - The Neon preview branch started as a copy of production data; credentials sealed with the production key cannot be opened by the preview API (preview uses its own key). Guests and new connections work normally.
 - Voice through the simulator mic can clip the first word when audio starts as the mic opens; the automated run plays a WAV with 1.2 s leading silence (`tests/fixtures/voice/sim/`).
 - OKX logged-in demo and physical G2 hardware: NOT RUN.
+
+## HELM Agents + Intelligence (branch `feature/helm-agents`, 29 Nov 2026)
+- **Not in production.** Preview only (Vercel preview, Render free web service with inline worker, Neon branch). Merging needs the owner's approval.
+- **24/7 on free tier is best-effort:** the inline worker lives in a free Render web service (0.1 CPU, 512 MB). A self keep-alive stops idle sleep but uses ~720 of the workspace's 750 free hours/month; restarts on deploy/maintenance pause monitoring for ~1–2 min. Bars missed while down are not replayed as triggers (by design: no stale signals). A paid background worker or a Linux box is needed for dependable 24/7 monitoring.
+- **Cloud AI providers not live-verified:** adapters for OpenAI, Anthropic, Gemini, xAI, Qwen, DeepSeek, Groq, Mistral, OpenRouter, Together, Fireworks are mock-tested only; no developer-funded keys may be used. Only local Ollama `qwen2.5:1.5b` was verified live (self-hosted).
+- **Local models on hosted HELM are refused** (`AI_LOCAL_DISABLED`); hosted users need a cloud key.
+- **Small models** (1.5 B) sometimes pick odd tool arguments; HELM validates and normalises them, but answers can be shallow.
+- **BYO-key speech-to-text** (OpenAI / Groq) is implemented and mock-tested, not live-verified. The hosted preview has no STT server.
+- **External notifications:** only in-app is active on the preview; Telegram delivery needs the operator's own bot token (not configured). Email/push: NOT SUPPORTED.
+- **Backtests** cannot use account-dependent conditions (portfolio/position) or historical funding; max 5000 candles.
+- **Try HELM Basic replay** uses synthetic prices (clearly labelled); its sandbox position lives in the browser page only.
+- **Capacity** measured on this box only (100 users / 200 agents OK; first evaluation p95 67 s at that backlog). Hosted capacity is lower and was not load-tested.
+- **Docker artifacts** (`Dockerfile`, `docker-compose.yml`) are not build-verified here (no Docker on this machine).
+- **Physical G2 hardware and human voice:** NOT RUN for agents/Ask HELM (simulator + synthetic speech only).

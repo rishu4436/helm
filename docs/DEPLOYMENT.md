@@ -22,6 +22,47 @@ Production is commit `9923b26` (`Preview smoke re-run after cold-start redeploy�
 
 Public visitors use **SIMULATED** accounts (or their own demo keys). The owner's Binance/Bybit demo keys are **not** stored on the hosted Vercel or Render services. Vercel production/preview/development env vars contain only `NEXT_PUBLIC_HELM_API` (the public API URL). `HELM_LIVE_TRADING=false`. Spoken commands on the free hosted API fall back to typed input or a labelled TEST STT. A GitHub Actions cron pings `/health` every 10 minutes so the free Render service does not sleep.
 
+## HELM Agents + Intelligence preview (branch `feature/helm-agents`) — preview only, NOT production
+
+Production above is unchanged (UX 2.0). The agents/AI work is deployed only to preview infrastructure:
+
+| Piece | Preview | Notes |
+|---|---|---|
+| Companion | https://helm-git-feature-helm-agents-rishu4436s-projects.vercel.app (Vercel `dpl_ENGFgMRPKh4Uk2cHaN31ZuAF1PXU`, target preview) | Preview builds call the agents preview API (`NEXT_PUBLIC_VERCEL_ENV === 'preview'` → `PREVIEW_API`). |
+| API + inline worker | https://helm-api-agents-preview.onrender.com (Render free web service `srv-dc5t2hkipgvc73b1m2i0`, Singapore) | `HELM_AGENT_WORKER=inline`, `HELM_LIVE_TRADING=false`, self keep-alive `HELM_KEEPALIVE_URL` (10 min). Health: `/health`, `/health/worker`, `/v1/agents/worker/health`. Deploys are triggered via the Render API (auto-deploy off). |
+| Database | Neon project `mute-band-45994041`, branch `helm-agents-preview` (`br-old-smoke-binq1ip3`) | Migrations `20261129064651_helm_agents`, `20261129073102_helm_intelligence` applied with `prisma migrate deploy` over the **direct** (non-pooler) URL — the pooler breaks Prisma's advisory lock (P1002). Role password rotated 29 Nov 12:59 IST. |
+| UX 2.0 preview API | https://helm-api-ux2-preview.onrender.com | Neon branch `ux-v2-preview` role password rotated 29 Nov 12:59 IST; service redeployed with the new `DATABASE_URL` (live 13:01 IST), `/health` → `db: ok`. |
+
+No exchange keys and no LLM keys are stored on any hosted service. Hosted users connect their own Demo/Paper keys or use SIMULATED accounts, and their own cloud AI key (local Ollama/LM Studio endpoints are refused on public servers).
+
+### Free-tier operating limits (actual)
+- Render free web service: 0.1 CPU / 512 MB, sleeps after ~15 min idle (prevented by keep-alive), restarts on deploy/maintenance (agents resume from persisted state; missed bars are not back-filled as triggers), 750 free instance hours per **workspace** per month — the keep-alive uses ~720, so a second always-awake free service in the same workspace would exhaust the allowance. No persistent disk, no STT sidecar.
+- Neon free: 0.5 GB storage per project, compute scales to zero (first query after idle ~0.5–2 s), shared across branches.
+- Vercel hobby: preview deployments free; not for commercial use.
+- Cost so far: **$0**. Recommended paid path for real 24/7 monitoring: Render Starter web ($7/mo) + Background Worker ($7/mo) or one small VM; Neon Launch (~$19/mo) only if storage/compute limits are hit. AI cost to the operator: **$0** by design (BYOK).
+
+### Self-hosted Linux
+```bash
+git clone https://github.com/rishu4436/helm && cd helm
+cp .env.example .env          # set HELM_CREDENTIAL_KEY and HELM_SESSION_SECRET: openssl rand -base64 32
+docker compose up -d db && docker compose run --rm migrate
+docker compose up -d api worker companion     # optional: docker compose --profile stt up -d stt
+curl localhost:4000/health && curl localhost:4000/health/worker
+```
+Without Docker: Node 22 + pnpm 10, Postgres 16+, `pnpm install`, `pnpm --filter @helm/api db:deploy`, then `pnpm --filter @helm/api start` and `pnpm --filter @helm/api worker` (systemd unit in `AGENT-WORKER.md`). For local LLMs set `HELM_AI_ALLOW_LOCAL=1` only on a single-owner machine.
+The Dockerfiles/compose file are **not build-verified on this box** (no Docker available here); the same commands run natively in the verified local stack.
+
+### Migrating to a persistent cloud worker
+1. Create a Render Background Worker (or VM/container) from the repo with start command `pnpm --filter @helm/api worker`, same `DATABASE_URL` + `HELM_CREDENTIAL_KEY`.
+2. Wait until `/v1/agents/worker/health` lists it with a fresh heartbeat (leases make overlap with the inline worker safe).
+3. Set the API's `HELM_AGENT_WORKER=off` and remove `HELM_KEEPALIVE_URL`; redeploy the API.
+
+### Migrations, backup, rollback
+- Apply schema first: `DATABASE_URL=<direct url> pnpm --filter @helm/api db:deploy`. Both agent/AI migrations are additive.
+- Backups: Neon point-in-time restore (history window depends on the Neon plan; the free plan keeps only a short window) and/or `pg_dump` nightly for self-hosted (`docker compose exec db pg_dump -U helm helm > helm-$(date +%F).sql`).
+- Rollback: redeploy the previous Render deploy / Vercel deployment; the new tables can stay (older code ignores them). Emergency stop for agents without rollback: `HELM_AGENT_KILL_SWITCH=true` or the admin kill-switch route.
+- Going to production needs the owner's explicit approval: merge `feature/helm-agents` → `main`, apply the two migrations to Neon `main`, set `HELM_AGENT_WORKER` and (optionally) `HELM_ADMIN_TOKEN` on `helm-api`, redeploy API and companion.
+
 ### Production smoke (29 Nov 2026)
 
 Automated, no human participants. Only HELM-simulated accounts were used for preview/confirm.
