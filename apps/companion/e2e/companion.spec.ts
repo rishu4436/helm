@@ -203,10 +203,13 @@ test.describe('signed in as the demo user', () => {
     await page.goto('/vision')
     const g2 = page.getByTestId('vision-g2')
     await expect(g2).toContainText('HELM')
-    await expect(g2).toContainText(/Portfolio|Accounts ·/)
-    const rows = (await g2.locator('.g2-text.whitespace-nowrap').allInnerTexts()).map(r => r.trim()) // list rows only
-    const idx = rows.findIndex(r => /^(Portfolio|Accounts ·)/.test(r))
-    for (let i = 0; i < Math.max(0, idx); i++) await page.getByTestId('vision-down').click()
+    await expect(g2).toContainText(/Positions|Portfolio|Accounts ·/)
+    await settle(page, 3000) // let the boot-time refresh (accounts, agents summary) finish before navigating
+    // Home rows are contextual (an agent opportunity can sit above Portfolio) and only a window of rows is visible:
+    // swipe down until the highlighted row (green border) is the Portfolio/Accounts row.
+    const highlighted = () => g2.locator('.g2-text.whitespace-nowrap').evaluateAll(els => (els.find(e => (e as HTMLElement).style.border.includes('77, 255, 124')) as HTMLElement | undefined)?.innerText.trim() ?? '')
+    for (let i = 0; i < 10 && !/^(Portfolio|Accounts ·)/.test(await highlighted()); i++) { await page.getByTestId('vision-down').click(); await page.waitForTimeout(300) }
+    expect(await highlighted()).toMatch(/^(Portfolio|Accounts ·)/)
     await page.getByTestId('vision-tap').click()
     await expect(g2).toContainText('PORTFOLIO')
     await shot(page, '15-vision-portfolio')

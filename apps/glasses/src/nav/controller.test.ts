@@ -38,6 +38,23 @@ function rig(opts: { kind?: 'sample' | 'practice'; failKey?: string; backend?: S
 }
 
 describe('controller · shared navigation', () => {
+  it('Home refresh does not redraw (and reset the highlight) while the user is navigating; it redraws once idle', async () => {
+    const r = rig(); await r.c.start()
+    const n0 = r.shown.length
+    await r.send({ kind: 'swipe', dir: 'down' })
+    r.advance(15_000); await r.c.current!.onTick!()
+    expect(r.shown.length).toBe(n0)
+    r.advance(15_000); await r.c.current!.onTick!()
+    expect(r.shown.length).toBe(n0 + 1)
+    expect(r.c.current?.name).toBe('home')
+  })
+  it('Home refresh keeps list labels stable (no firmware list rebuild) unless the rows change or a minute passes', async () => {
+    const r = rig(); await r.c.start()
+    r.advance(61_000); await r.c.current!.onTick!() // first refresh stamps the labels
+    const before = r.list().join('|')
+    r.advance(25_000); await r.c.current!.onTick!()
+    expect(r.list().join('|')).toBe(before)
+  })
   it('starts on an adaptive Home that leads with the no-stop alert', async () => {
     const r = rig(); await r.c.start()
     expect(r.c.current?.name).toBe('home')

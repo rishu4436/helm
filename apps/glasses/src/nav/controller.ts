@@ -106,6 +106,8 @@ export class Controller {
   constructor(backend: HelmBackend, private readonly host: Host) { this.backend = backend; this.real = backend }
 
   private now() { return this.host.now?.() ?? Date.now() }
+  /** Last user gesture; Home's periodic refresh does not redraw (which resets the list highlight) while the user is navigating. */
+  private lastInputAt = 0
   private log(m: string) { (this.host.log ?? console.log)(`[HELM] ${m}`) }
   get ctx(): ViewCtx { return { mode: this.prefs.mode, privacy: this.prefs.privacy } }
   get current() { return this.view }
@@ -138,6 +140,7 @@ export class Controller {
   // ---------------- input ----------------
   async input(e: Input) {
     this.stats.inputs++
+    this.lastInputAt = this.now()
     const v = this.view
     if (!v) return
     if (this.busy) {
@@ -260,8 +263,23 @@ export class Controller {
     return {
       name: 'home', items, build: () => V.homeScreen(g, this.portfolio, items, this.ctx, this.prefs.metrics, this.backend.kind === 'practice' ? 'PRACTICE · sample data' : undefined),
       onItem: it => this.homeAction(String(it.id), it.ref),
-      tickMs: 15000, onTick: async () => { try { await this.refresh(); if (this.view?.name === 'home' && !this.busy) await this.replace(this.homeView()) } catch { /* stale */ } },
+      tickMs: 15000, onTick: async () => { try { await this.refresh(); if (this.view?.name === 'home' && !this.busy && this.now() - this.lastInputAt >= 20_000) await this.replace(this.stableHome(this.view)) } catch { /* stale */ } },
     }
+  }
+  /**
+   * Periodic Home refresh. Changing any list label makes the firmware rebuild the list and drop the user's highlight, so when
+   * the rows are the same destinations we keep the previous labels (the glance header still updates in place) and refresh
+   * the labels at most once a minute or when the set of rows changes (e.g. a new agent opportunity).
+   */
+  private homeLabelsAt = 0
+  private stableHome(prev: View): View {
+    const next = this.homeView()
+    if (!this.homeLabelsAt) this.homeLabelsAt = this.now()
+    const a = prev.items ?? [], b = next.items ?? []
+    const same = a.length === b.length && a.every((x, i) => x.id === b[i]!.id && x.ref === b[i]!.ref)
+    if (same && this.now() - this.homeLabelsAt < 60_000) b.forEach((x, i) => { x.label = a[i]!.label })
+    else this.homeLabelsAt = this.now()
+    return next
   }
   private homeAction(id: string, ref?: string) {
     switch (id) {
