@@ -47,9 +47,12 @@ for st in flow:
         rec['row'] = rows[idx]; rec['index'] = idx
         for _ in range(idx): inp('down')
         if st.get('pick'): inp('click')
+    if st.get('play'):
+        import subprocess; time.sleep(st.get('lead', 1.0)); subprocess.run(['paplay', '-d', 'speakers', st['play']], check=True); rec['played'] = os.path.basename(st['play'])
     if st.get('do'): inp(st['do'])
     if st.get('pick') or st.get('do') or st.get('expect'):
-        got = wait_screen(st.get('expect'), seen, st.get('timeout', 25)) if (st.get('expect') or st.get('pick') or st.get('do') in ('click', 'double_click')) else scr
+        waits = st.get('expect') or st.get('pick') or st.get('do') in ('click', 'double_click')
+        got = wait_screen(st.get('expect'), seen, st.get('timeout', 40 if st.get('play') else 25)) if waits else scr
         rec['reached'] = got
         if st.get('expect') and not got: rec['error'] = f"screen {st['expect']} not reached"; failed = True
     time.sleep(st.get('settle', 0.9))

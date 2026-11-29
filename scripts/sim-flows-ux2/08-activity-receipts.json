@@ -1,0 +1,59 @@
+[
+ {
+  "do": "click",
+  "expect": "home",
+  "timeout": 40
+ },
+ {
+  "pick": "^Activity",
+  "expect": "activity",
+  "shot": "08-01-activity-current-recent"
+ },
+ {
+  "pick": "^NOW \u00b7 BTC LONG",
+  "expect": "event",
+  "shot": "08-02-current-alert"
+ },
+ {
+  "pick": "^Acknowledge",
+  "shot": "08-03-acknowledged"
+ },
+ {
+  "pick": "^Last receipt",
+  "expect": "receipt",
+  "shot": "08-04-last-receipt",
+  "timeout": 40
+ },
+ {
+  "pick": "^Home",
+  "expect": "home",
+  "shot": "08-05-home-alert-acknowledged"
+ },
+ {
+  "pick": "^Activity",
+  "expect": "activity"
+ },
+ {
+  "pick": "^Receipts",
+  "expect": "receipts",
+  "shot": "08-06-receipts-list",
+  "timeout": 40
+ },
+ {
+  "do": "double_click",
+  "expect": "activity"
+ },
+ {
+  "do": "double_click",
+  "expect": "home"
+ },
+ {
+  "pick": "^Quick Deck",
+  "expect": "deck",
+  "shot": "08-07-quick-deck"
+ },
+ {
+  "do": "double_click",
+  "expect": "home"
+ }
+]

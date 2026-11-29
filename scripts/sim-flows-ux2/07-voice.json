@@ -1,0 +1,10 @@
+[
+ {"do": "click", "expect": "home", "timeout": 40},
+ {"pick": "^Voice command", "expect": "listening", "shot": "07-01-listening"},
+ {"play": "tests/fixtures/voice/buy-100-btc.wav", "expect": "heard", "shot": "07-02-heard-which-exchange", "timeout": 60, "note": "Kokoro-spoken WAV played into the simulator microphone (PulseAudio monitor); local faster-whisper STT"},
+ {"pick": "^Binance · SIM", "expect": "review", "shot": "07-03-review", "timeout": 40},
+ {"do": "double_click", "shot": "07-04-canceled-nothing-sent", "note": "double-tap on review = cancel"},
+ {"pick": "^Voice command", "expect": "listening"},
+ {"play": "tests/fixtures/voice/withdraw.wav", "expect": "heard", "shot": "07-05-withdraw-refused", "timeout": 60},
+ {"pick": "^Back|^Cancel", "expect": "home", "shot": "07-06-home"}
+]

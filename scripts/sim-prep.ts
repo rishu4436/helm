@@ -4,6 +4,7 @@ import { demoSession } from './demo-session'
 const s = await demoSession()
 for (const step of process.argv.slice(2)) {
   if (step === 'defaults') console.log(step, (await s.call('PUT', '/v1/preferences', { privacy: false, mode: 'beginner', homeMode: 'auto', alertSensitivity: 'normal', onboarding: { completedAt: new Date().toISOString() } })).status)
+  if (step === 'reset-marks') { const me = (await s.call('GET', '/v1/me')).body; const n = await s.prisma.activityMark.deleteMany({ where: { userId: me.user?.id ?? me.id } }); console.log(step, n.count) }
   if (step === 'reset-onboarding') console.log(step, (await s.call('PUT', '/v1/preferences', { onboarding: { completedAt: null, skippedAt: null, stage: null } })).status)
   if (step === 'unprotected-sim' || step === 'flat-sim') {
     const accts = (await s.call('GET', '/v1/accounts')).body.accounts as Array<{ id: string; alias: string; environment: string }>

@@ -1,0 +1,17 @@
+[
+ {"do": "click", "expect": "ob-welcome", "timeout": 40, "shot": "01-01-welcome"},
+ {"pick": "^Try HELM", "expect": "ob-gesture-0", "shot": "01-02-gesture-swipe"},
+ {"do": "down", "expect": "ob-gesture-1", "shot": "01-03-gesture-tap"},
+ {"do": "click", "expect": "ob-gesture-2", "shot": "01-04-gesture-double-tap"},
+ {"do": "double_click", "expect": "ob-gesture-3", "shot": "01-05-gesture-done"},
+ {"do": "click", "expect": "ob-practice", "shot": "01-06-practice-intro"},
+ {"pick": "^Start practice", "expect": "home", "shot": "01-07-practice-home-labelled"},
+ {"pick": "no stop", "expect": "event", "shot": "01-08-practice-alert"},
+ {"pick": "^Add protection", "expect": "protect-pick"},
+ {"pick": "3%", "expect": "review", "shot": "01-09-practice-review"},
+ {"pick": "^Continue to confirm", "expect": "confirm", "shot": "01-10-practice-confirm-cancel-default"},
+ {"select": "^Confirm", "shot": "01-11-practice-confirm-highlighted"},
+ {"do": "click", "expect": "receipt", "shot": "01-12-practice-receipt-simulated", "settle": 1.5},
+ {"pick": "^Finish practice", "expect": "ob-finish", "shot": "01-13-ready"},
+ {"pick": "^Go to Home", "expect": "home", "shot": "01-14-live-home", "timeout": 40}
+]

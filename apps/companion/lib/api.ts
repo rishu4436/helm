@@ -1,6 +1,8 @@
 'use client'
 
-export const API = process.env.NEXT_PUBLIC_HELM_API ?? 'http://localhost:4000'
+// Vercel *preview* builds talk to the free UX 2.0 preview API (Neon preview branch), never to production.
+const PREVIEW_API = 'https://helm-api-ux2-preview.onrender.com'
+export const API = process.env.NEXT_PUBLIC_VERCEL_ENV === 'preview' ? PREVIEW_API : process.env.NEXT_PUBLIC_HELM_API ?? 'http://localhost:4000'
 const KEY = 'helm.session'
 
 export function getToken(): string | null { return typeof window === 'undefined' ? null : sessionStorage.getItem(KEY) }
