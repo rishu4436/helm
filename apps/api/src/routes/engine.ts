@@ -13,6 +13,7 @@ import type { AppCtx } from '../app'
 import { listAccounts, type LoadedAccount } from '../engine/accounts'
 import { compareVenues, instrumentIdFor, snapshot, tickers, VALUATION_ASSETS } from '../engine/market'
 import { cachedPortfolio, invalidatePortfolio } from '../engine/portfolio'
+import { linkExecution } from '../agents/service'
 import { cancelOrder, confirmTrade, policyFor, previewProtectExisting, previewTrade, receipt, refreshOrder, simulationLabel } from '../engine/trade'
 
 const dstr = z.string().regex(/^\d+(\.\d+)?$/).max(40)
@@ -85,7 +86,9 @@ export const engineRoutes = (ctx: AppCtx): FastifyPluginAsync => async app => {
     let r: Awaited<ReturnType<typeof confirmTrade>>
     try { r = await confirmTrade(ectx, req.userId!, c) } finally { invalidatePortfolio(req.userId!) }
     await audit(prisma, { userId: req.userId, actor: req.deviceId ? 'device' : 'user', action: 'trade.confirmed', subject: c.proposalId, detail: { orderId: r.receipt.orderId, status: r.receipt.status } })
-    return send(r)
+    // If this preview came from an agent proposal review, record the exchange-verified outcome in the agent's history.
+    const agentProposalId = await linkExecution(prisma, req.userId!, c.proposalId, r as unknown as { receipt: Record<string, unknown> }).catch(() => null)
+    return send(agentProposalId ? { ...r, agentProposalId } : r)
   })
 
   app.get<{ Querystring: { limit?: string } }>('/v1/orders', { preHandler: any }, async req => {

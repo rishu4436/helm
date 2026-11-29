@@ -65,6 +65,9 @@ importers:
       '@fastify/rate-limit':
         specifier: ^10.0.0
         version: 10.3.0
+      '@helm/agent-engine':
+        specifier: workspace:*
+        version: link:../../packages/agent-engine
       '@helm/connectors':
         specifier: workspace:*
         version: link:../../packages/connectors

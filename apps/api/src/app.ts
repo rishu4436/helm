@@ -13,6 +13,8 @@ import { engineRoutes } from './routes/engine'
 import { uxRoutes } from './routes/ux'
 import { recipeRoutes } from './routes/recipes'
 import { insightRoutes } from './routes/insights'
+import { agentRoutes } from './routes/agents'
+import { MarketDataService } from './agents/market-data'
 import { setMarketFetch } from './engine/market'
 import type { FetchLike } from '@helm/connectors'
 
@@ -27,7 +29,11 @@ export interface AppDeps {
   rateLimitScale?: number
   /** Public market-data fetch override (tests). */
   marketFetch?: FetchLike
+  /** Shared agent market-data engine (tests may inject one with a fake clock). */
+  marketData?: MarketDataService
 }
+
+declare module 'fastify' { interface FastifyInstance { helmCtx: AppCtx } }
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   assertLiveTradingDisabled() // refuse to boot with live trading enabled
@@ -50,7 +56,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   if (deps.marketFetch) setMarketFetch(deps.marketFetch)
   const scale = deps.rateLimitScale ?? 1
-  const ctx: AppCtx = { prisma: deps.prisma, key: deps.credentialKey, adapters: deps.adapterFactory ?? makeAdapterFactory(), rl: (max: number, timeWindow = '1 minute') => ({ rateLimit: { max: max * scale, timeWindow } }) }
+  const ctx: AppCtx = { prisma: deps.prisma, key: deps.credentialKey, adapters: deps.adapterFactory ?? makeAdapterFactory(), md: deps.marketData ?? new MarketDataService(deps.marketFetch, deps.prisma), rl: (max: number, timeWindow = '1 minute') => ({ rateLimit: { max: max * scale, timeWindow } }) }
   await app.register(metaRoutes(ctx))
   await app.register(authRoutes(ctx))
   await app.register(pairingRoutes(ctx))
@@ -59,10 +65,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(uxRoutes(ctx))
   await app.register(recipeRoutes(ctx))
   await app.register(insightRoutes(ctx))
+  await app.register(agentRoutes(ctx))
+  app.decorate('helmCtx', ctx)
   return app
 }
 
-export type AppCtx = { prisma: PrismaClient; key: Buffer; adapters: AdapterFactory; rl: (max: number, timeWindow?: string) => { rateLimit: { max: number; timeWindow: string } } }
+export type AppCtx = { prisma: PrismaClient; key: Buffer; adapters: AdapterFactory; md: MarketDataService; rl: (max: number, timeWindow?: string) => { rateLimit: { max: number; timeWindow: string } } }
 
 const LOCAL_ORIGINS = ['http://localhost:3000', 'http://127.0.0.1:3000', 'http://localhost:5173', 'http://127.0.0.1:5173']
 

@@ -75,6 +75,12 @@ model User {
   portfolioSnapshots PortfolioSnapshot[]
   preference         UserPreference?
   activityMarks      ActivityMark[]
+  agents             Agent[]
+  agentProposals     AgentProposal[]
+  backtests          StrategyBacktest[]
+  notificationChannels NotificationChannel[]
+  notificationDeliveries NotificationDelivery[]
+  notificationPreference NotificationPreference?
 }
 
 /// UX 2.0 per-user presentation preferences (mode, home layout, deck, privacy, watchlist). Never trading limits.
@@ -470,4 +476,282 @@ model IdempotencyKey {
   userId    String
   orderId   String?
   createdAt DateTime @default(now())
+}
+
+// ======================= HELM AGENT (Phase 1) =======================
+
+/// A persistent personal trading agent. `policy` mirrors the latest approved AgentPolicyVersion (worker reads it in one row).
+/// status = lifecycle (DRAFT/ACTIVE/PAUSED/COMPLETED/EXPIRED/DISABLED/ERROR/ARCHIVED); runState = runtime phase.
+model Agent {
+  id              String    @id @default(cuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name            String
+  category        String
+  mode            String
+  status          String    @default("DRAFT")
+  runState        String    @default("IDLE")
+  accountId       String
+  /// provider|product|ASSET (shared market-data key prefix); null for account-only agents.
+  marketKey       String?
+  currentVersion  Int       @default(1)
+  policy          Json
+  /// Trigger state, previous scalar values, peak equity, simulated ledger (simulation mode).
+  state           Json      @default("{}")
+  nextRunAt       DateTime?
+  leaseOwner      String?
+  leaseUntil      DateTime?
+  attempts        Int       @default(0)
+  lastEvaluatedAt DateTime?
+  lastSuccessAt   DateTime?
+  lastError       String?
+  triggerCount    Int       @default(0)
+  proposalsDay    String?
+  proposalsToday  Int       @default(0)
+  activatedAt     DateTime?
+  archivedAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  versions        AgentPolicyVersion[]
+  decisions       AgentDecision[]
+  evaluations     AgentEvaluation[]
+  triggers        AgentTrigger[]
+  proposals       AgentProposal[]
+  simTrades       AgentSimTrade[]
+  @@index([status, nextRunAt])
+  @@index([userId, status])
+}
+
+/// Immutable, versioned agent configuration. Editing creates a new version; activation records approvedAt.
+model AgentPolicyVersion {
+  id         String    @id @default(cuid())
+  agentId    String
+  agent      Agent     @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  userId     String
+  version    Int
+  policy     Json
+  summary    String[]
+  warnings   String[]
+  createdAt  DateTime  @default(now())
+  approvedAt DateTime?
+  @@unique([agentId, version])
+}
+
+/// High-frequency evaluation telemetry (pruned by retention). Meaningful outcomes are AgentDecision rows.
+model AgentEvaluation {
+  id         String   @id @default(cuid())
+  agentId    String
+  agent      Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  userId     String
+  version    Int
+  outcome    String
+  satisfied  Boolean?
+  barTime    DateTime?
+  price      Decimal? @db.Decimal(38, 18)
+  dataAgeMs  Int?
+  durationMs Int?
+  rules      Json?
+  at         DateTime @default(now())
+  @@index([agentId, at])
+}
+
+/// Explainable decision history: triggers, gaps, stale data, risk blocks, proposals, user responses, executions.
+model AgentDecision {
+  id       String   @id @default(cuid())
+  agentId  String
+  agent    Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  userId   String
+  version  Int
+  kind     String
+  severity String   @default("info")
+  message  String
+  detail   Json
+  at       DateTime @default(now())
+  @@index([agentId, at])
+  @@index([userId, at])
+}
+
+/// One row per fired condition. (agentId, dedupeKey) is unique, so a duplicate worker cannot fire twice for one data point.
+model AgentTrigger {
+  id         String   @id @default(cuid())
+  agentId    String
+  agent      Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  userId     String
+  version    Int
+  dedupeKey  String
+  barTime    DateTime?
+  price      Decimal? @db.Decimal(38, 18)
+  historical Boolean  @default(false)
+  trace      Json
+  at         DateTime @default(now())
+  proposal   AgentProposal?
+  @@unique([agentId, dedupeKey])
+}
+
+/// A persistent opportunity prepared by an agent. NOT a confirmation token: review always builds a fresh preview.
+model AgentProposal {
+  id              String    @id @default(cuid())
+  agentId         String
+  agent           Agent     @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  triggerId       String    @unique
+  trigger         AgentTrigger @relation(fields: [triggerId], references: [id], onDelete: Cascade)
+  version         Int
+  status          String    @default("OPEN")
+  kind            String
+  mode            String
+  accountId       String
+  instrumentId    String?
+  side            String?
+  notionalUsd     Decimal?  @db.Decimal(38, 18)
+  quantity        Decimal?  @db.Decimal(38, 18)
+  leverage        Decimal?  @db.Decimal(38, 18)
+  stopLossPct     Decimal?  @db.Decimal(38, 18)
+  takeProfitPct   Decimal?  @db.Decimal(38, 18)
+  triggerPrice    Decimal?  @db.Decimal(38, 18)
+  marketDataAt    DateTime?
+  snapshot        Json
+  expiresAt       DateTime
+  /// Latest fresh OrderProposal created on review (single-use 45 s token lives there, hashed).
+  orderProposalId String?
+  orderId         String?
+  result          Json?
+  respondedAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  @@index([userId, status])
+  @@index([orderProposalId])
+}
+
+/// Internal simulation ledger trades (mode = simulation). Always labelled SIMULATED; never routed to an exchange.
+model AgentSimTrade {
+  id      String   @id @default(cuid())
+  agentId String
+  agent   Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  userId  String
+  side    String
+  qty     Decimal  @db.Decimal(38, 18)
+  price   Decimal  @db.Decimal(38, 18)
+  fee     Decimal  @db.Decimal(38, 18)
+  pnl     Decimal? @db.Decimal(38, 18)
+  reason  String
+  at      DateTime @default(now())
+  @@index([agentId, at])
+}
+
+/// Shared public market-data bookkeeping per provider|product|symbol|timeframe (not per user).
+model MarketDataCheckpoint {
+  key               String    @id
+  lastBarTime       DateTime?
+  lastFetchAt       DateTime?
+  lastError         String?
+  consecutiveErrors Int       @default(0)
+  updatedAt         DateTime  @updatedAt
+}
+
+model StrategyBacktest {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agentId     String?
+  source      String
+  instrument  String
+  timeframe   String
+  fromTime    DateTime?
+  toTime      DateTime?
+  strategy    Json
+  config      Json
+  metrics     Json
+  equity      Json
+  assumptions String[]
+  createdAt   DateTime @default(now())
+  trades      StrategyBacktestTrade[]
+  @@index([userId, createdAt])
+}
+
+model StrategyBacktestTrade {
+  id         String           @id @default(cuid())
+  backtestId String
+  backtest   StrategyBacktest @relation(fields: [backtestId], references: [id], onDelete: Cascade)
+  entryTime  DateTime
+  entryPrice Decimal          @db.Decimal(38, 18)
+  exitTime   DateTime
+  exitPrice  Decimal          @db.Decimal(38, 18)
+  quantity   Decimal          @db.Decimal(38, 18)
+  side       String
+  pnl        Decimal          @db.Decimal(38, 18)
+  fees       Decimal          @db.Decimal(38, 18)
+  exitReason String
+  @@index([backtestId])
+}
+
+model NotificationPreference {
+  userId      String   @id
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  enabled     Boolean  @default(true)
+  minSeverity String   @default("notice")
+  /// Quiet hours in UTC (start inclusive, end exclusive); critical events still deliver in-app.
+  quietStart  Int?
+  quietEnd    Int?
+  cooldownSec Int      @default(300)
+  updatedAt   DateTime @updatedAt
+}
+
+/// External delivery channel. Telegram requires a verified link (user sends the one-time code to the bot).
+model NotificationChannel {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind          String
+  label         String
+  target        String?
+  verified      Boolean   @default(false)
+  linkCodeHash  String?   @unique
+  linkExpiresAt DateTime?
+  createdAt     DateTime  @default(now())
+  revokedAt     DateTime?
+  @@index([userId])
+}
+
+model NotificationDelivery {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agentId       String?
+  proposalId    String?
+  channel       String
+  dedupeKey     String
+  severity      String
+  title         String
+  body          String
+  status        String    @default("PENDING")
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime?
+  error         String?
+  createdAt     DateTime  @default(now())
+  deliveredAt   DateTime?
+  readAt        DateTime?
+  @@unique([userId, channel, dedupeKey])
+  @@index([userId, createdAt])
+  @@index([status, nextAttemptAt])
+}
+
+/// One row per worker process; the API derives monitoring health from lastBeatAt (stale ⇒ "worker offline").
+model WorkerHeartbeat {
+  workerId   String    @id
+  host       String
+  mode       String
+  version    String
+  startedAt  DateTime
+  lastBeatAt DateTime
+  stoppedAt  DateTime?
+  stats      Json
+}
+
+/// Global switches, e.g. key "agents.killSwitch" = { on: true, reason, at }.
+model SystemControl {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
 }
