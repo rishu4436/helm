@@ -224,3 +224,7 @@ Playwright safety: no test confirms on a demo exchange. The terminal test previe
 - v2 is a product video for everyday traders: natural voice (Chatterbox), first-person script, picture retimed to the voice, and a gesture inset (temple touchpad / R1 ring).
 - Output: `helm_demo_v2.mp4`, 2:49, 1080p30, −14.4 LUFS. Rendered locally; the mp4 is not committed. v1 is kept.
 - Sources are in `video/vo2`, `video/brand/film2.*`, `video/scripts/build_edl_v2.py` and `video/music/generate_music_v2.py`. Evidence is in `evidence/video/`.
+
+## 2026-11-29: HELM Agents + HELM Intelligence (branch `feature/helm-agents`, preview only)
+- Phase 1 agents (engine, worker, Agent Studio, G2, backtests, notifications) and Phase 2 BYOK AI (wizard, Ask HELM, G2 conversation, BYO STT, limits, fallback) implemented and tested; Try HELM Basic replay; deployment artifacts; docs per spec §49; final report in `FINAL-REPORT.md`.
+- Preview: Vercel preview + Render free (inline worker, keep-alive) + Neon branch. Production unchanged.

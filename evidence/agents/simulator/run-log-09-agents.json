@@ -15,7 +15,7 @@
    "expect": "agents",
    "shot": "09-02-agents",
    "from": "home-futures",
-   "row": "Agents · 2 to review",
+   "row": "Agents · 1 to review",
    "index": 1,
    "reached": "agents"
   },
@@ -25,15 +25,15 @@
    "shot": "09-03-agent-opportunity",
    "note": "server-side agent prepared it; not an order",
    "from": "agents",
-   "row": "Review: BUY BTC $24 · SIM BTC dip buyer",
+   "row": "Review: BUY BTC $25 · SIM BTC dip buyer",
    "index": 0,
-   "reached": "aprop-cmx1jf6x1000n9xdu83tnzoon"
+   "reached": "aprop-cmx1lomww00s69x91e0wzpoc3"
   },
   {
    "pick": "^Get fresh preview",
    "expect": "review",
    "shot": "09-04-fresh-preview-review",
-   "from": "aprop-cmx1jf6x1000n9xdu83tnzoon",
+   "from": "aprop-cmx1lomww00s69x91e0wzpoc3",
    "row": "Get fresh preview",
    "index": 0,
    "reached": "review"
@@ -66,12 +66,12 @@
    "expect": "receipt",
    "shot": "09-07-receipt-simulated",
    "from": "confirm",
-   "reached": "receipt-cmx1jgi7800179xduddpb6fsp"
+   "reached": "receipt-cmx1lpylt00ss9x91i02jgxl6"
   },
   {
    "pick": "^Home",
    "expect": "home",
-   "from": "receipt-cmx1jgi7800179xduddpb6fsp",
+   "from": "receipt-cmx1lpylt00ss9x91i02jgxl6",
    "row": "Home",
    "index": 0,
    "reached": "home-futures"
@@ -80,8 +80,8 @@
    "pick": "^Agents",
    "expect": "agents",
    "from": "home-futures",
-   "row": "Agents · 1 to review",
-   "index": 1,
+   "row": "Agents · 1 active",
+   "index": 5,
    "reached": "agents"
   },
   {
@@ -90,53 +90,53 @@
    "shot": "09-08-agent-detail",
    "from": "agents",
    "row": "● SIM BTC above 50k · watching",
-   "index": 1,
-   "reached": "agent-cmx1jf204000h9xsocgxgghq4"
+   "index": 0,
+   "reached": "agent-cmx1loino000h9xp74wrg48iv"
   },
   {
    "pick": "^Pause this agent",
    "expect": "agent-",
    "shot": "09-09-agent-paused",
-   "from": "agent-cmx1jf204000h9xsocgxgghq4",
+   "from": "agent-cmx1loino000h9xp74wrg48iv",
    "row": "Pause this agent",
    "index": 0,
-   "reached": "agent-cmx1jf204000h9xsocgxgghq4"
+   "reached": "agent-cmx1loino000h9xp74wrg48iv"
   },
   {
    "pick": "^Resume this agent",
    "expect": "agent-",
    "shot": "09-10-agent-resumed",
-   "from": "agent-cmx1jf204000h9xsocgxgghq4",
+   "from": "agent-cmx1loino000h9xp74wrg48iv",
    "row": "Resume this agent",
    "index": 0,
-   "reached": "agent-cmx1jf204000h9xsocgxgghq4"
+   "reached": "agent-cmx1loino000h9xp74wrg48iv"
   }
  ],
  "passed": true,
  "helmConsole": [
-  "[HELM] screen splash startup 61ms img:wordmark=success/56ms",
+  "[HELM] screen splash startup 55ms img:wordmark=success/49ms",
   "[HELM] APP_READY",
-  "[HELM] screen home-futures rebuild 32ms img:ribbon=success/25ms",
+  "[HELM] screen home-futures rebuild 30ms img:ribbon=success/27ms",
   "[HELM] screen agents rebuild 2ms",
-  "[HELM] screen aprop-cmx1jf6x1000n9xdu83tnzoon rebuild 2ms",
-  "[HELM] screen loading rebuild 2ms",
-  "[HELM] preview p968dcb8a737e1dac0276 ALLOW",
-  "[HELM] screen review rebuild 18ms img:gfx=success/15ms",
-  "[HELM] screen findings rebuild 4ms",
-  "[HELM] screen findings update 3ms",
-  "[HELM] screen confirm rebuild 3ms",
-  "[HELM] screen confirm update 2ms",
+  "[HELM] screen aprop-cmx1lomww00s69x91e0wzpoc3 rebuild 4ms",
+  "[HELM] screen loading rebuild 3ms",
+  "[HELM] preview pe7e6e18791833babaa20 ALLOW",
+  "[HELM] screen review rebuild 16ms img:gfx=success/13ms",
+  "[HELM] screen findings rebuild 2ms",
+  "[HELM] screen findings update 2ms",
+  "[HELM] screen confirm rebuild 2ms",
+  "[HELM] screen confirm update 3ms",
   "[HELM] screen confirm update 2ms",
   "[HELM] user confirmed",
-  "[HELM] screen submitting rebuild 1ms",
-  "[HELM] receipt cmx1jgi7800179xduddpb6fsp FILLED",
-  "[HELM] screen receipt-cmx1jgi7800179xduddpb6fsp rebuild 2ms",
-  "[HELM] screen home-futures rebuild 10ms img:ribbon=success/7ms",
+  "[HELM] screen submitting rebuild 5ms",
+  "[HELM] receipt cmx1lpylt00ss9x91i02jgxl6 FILLED",
+  "[HELM] screen receipt-cmx1lpylt00ss9x91i02jgxl6 rebuild 3ms",
+  "[HELM] screen home-futures rebuild 12ms img:ribbon=success/9ms",
   "[HELM] screen agents rebuild 2ms",
-  "[HELM] screen agent-cmx1jf204000h9xsocgxgghq4 rebuild 1ms",
-  "[HELM] agent cmx1jf204000h9xsocgxgghq4 pause",
-  "[HELM] screen agent-cmx1jf204000h9xsocgxgghq4 rebuild 1ms",
-  "[HELM] agent cmx1jf204000h9xsocgxgghq4 resume",
-  "[HELM] screen agent-cmx1jf204000h9xsocgxgghq4 rebuild 1ms"
+  "[HELM] screen agent-cmx1loino000h9xp74wrg48iv rebuild 2ms",
+  "[HELM] agent cmx1loino000h9xp74wrg48iv pause",
+  "[HELM] screen agent-cmx1loino000h9xp74wrg48iv rebuild 5ms",
+  "[HELM] agent cmx1loino000h9xp74wrg48iv resume",
+  "[HELM] screen agent-cmx1loino000h9xp74wrg48iv rebuild 2ms"
  ]
 }

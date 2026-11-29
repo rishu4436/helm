@@ -2,6 +2,8 @@
 
 HELM has three surfaces and one backend. The G2 glasses and the companion website are both thin clients. Every decision that matters (risk, confirmation, order state, protection) happens on the HELM API, and exchange keys never leave it.
 
+> **Branch `feature/helm-agents` (preview):** adds a persistent agent worker and optional bring-your-own-key AI. See [AGENT-ARCHITECTURE](AGENT-ARCHITECTURE.md), [AGENT-WORKER](AGENT-WORKER.md) and [AI-BYOK](AI-BYOK.md). The principles below still hold: agents and AI only prepare; every order is previewed, risk-checked and confirmed by the user.
+
 ```
  Even G2 glasses ──BLE──> phone (Even app WebView) ──HTTPS──┐
    apps/glasses: Even Hub plugin (SDK 0.0.16, .ehpk)        │
