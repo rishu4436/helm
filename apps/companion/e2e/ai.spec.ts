@@ -51,6 +51,30 @@ test.describe('HELM Intelligence', () => {
     expect(errs.filter(e => !/401|Failed to load resource/.test(e))).toEqual([])
   })
 
+  test('P1-3: Ask HELM only proposes pausing agents; state changes only after the user confirms the card', async ({ page }) => {
+    test.setTimeout(180_000)
+    const g = await guest()
+    const H = { authorization: `Bearer ${g.token}`, 'content-type': 'application/json' }
+    const activeCount = async () => ((await (await fetch(`${API}/v1/agents`, { headers: H })).json()).agents as Array<{ status: string }>).filter(a => a.status === 'ACTIVE').length
+    await page.addInitScript(tok => sessionStorage.setItem('helm.session', tok), g.token)
+    await page.goto('/ask')
+    await settle(page, 800)
+    await page.getByTestId('ask-input').fill('Alert me when ETH drops below 2500')
+    await page.getByTestId('ask-send').click()
+    await expect(page.getByTestId('ask-agent-draft')).toBeVisible({ timeout: 30_000 })
+    await page.getByTestId('ask-agent-approve').click()
+    await expect.poll(activeCount, { timeout: 20_000 }).toBe(1)
+    await page.getByTestId('ask-input').fill('pause all agents')
+    await page.getByTestId('ask-send').click()
+    const card = page.getByTestId('ask-agent-control')
+    await expect(card).toBeVisible({ timeout: 30_000 })
+    await expect(card).toContainText(/nothing has changed yet/i)
+    expect(await activeCount()).toBe(1) // the assistant did not pause anything
+    await card.getByTestId('ask-agent-control-confirm').click()
+    await expect.poll(activeCount, { timeout: 20_000 }).toBe(0)
+    await shot(page, 'ask-agent-control-confirmed')
+  })
+
   test('Settings → AI Intelligence: BYOK wizard connects local Ollama, then Ask HELM answers with the model', async ({ page }) => {
     test.skip(!LOCAL_AI, 'set HELM_E2E_OLLAMA=1 (self-hosted API with HELM_AI_ALLOW_LOCAL=1 and Ollama running)')
     test.setTimeout(240_000)
