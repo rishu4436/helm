@@ -225,6 +225,11 @@ Playwright safety: no test confirms on a demo exchange. The terminal test previe
 - Output: `helm_demo_v2.mp4`, 2:49, 1080p30, −14.4 LUFS. Rendered locally; the mp4 is not committed. v1 is kept.
 - Sources are in `video/vo2`, `video/brand/film2.*`, `video/scripts/build_edl_v2.py` and `video/music/generate_music_v2.py`. Evidence is in `evidence/video/`.
 
-## 2026-11-29: HELM Agents + HELM Intelligence (branch `feature/helm-agents`, preview only)
+## 2026-11-29: HELM Agents + HELM Intelligence (branch `feature/helm-agents`; production go-live 14:34 IST)
 - Phase 1 agents (engine, worker, Agent Studio, G2, backtests, notifications) and Phase 2 BYOK AI (wizard, Ask HELM, G2 conversation, BYO STT, limits, fallback) implemented and tested; Try HELM Basic replay; deployment artifacts; docs per spec §49; final report in `FINAL-REPORT.md`.
 - Preview: Vercel preview + Render free (inline worker, keep-alive) + Neon branch. Production unchanged.
+
+
+### 2026-11-29 14:30–14:58 IST: production go-live
+- Migrations `helm_agents` + `helm_intelligence` applied to Neon `main` first (~14:30), then `main` → `6d5f4d9` (14:31:52), Vercel `dpl_DqpzBxFd3r4tFZdupzpeBLwaUMhe` READY 14:33:58, Render `dep-dc5ukb4o3iic73djd5jg` live 14:34:21 (`HELM_AGENT_WORKER=inline`, admin token set, keep-alive base URL).
+- Smoke all PASS (`evidence/agents/production/results.md`). Production Neon password not rotated (not approved).

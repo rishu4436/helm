@@ -1,12 +1,12 @@
 # HELM Agents + HELM Intelligence — final report (spec §51)
 
-_29 Nov 2026, IST. Branch `feature/helm-agents` (not merged; production untouched). All runs automated, no human participants._
+_29 Nov 2026, IST. Branch `feature/helm-agents`, merged into `main` (`6d5f4d9`) and **live in production since 14:34 IST** with the owner's approval. All runs automated, no human participants._
 
-## Deployment URLs (preview only)
+## Deployment URLs
 - Companion preview: https://helm-git-feature-helm-agents-rishu4436s-projects.vercel.app
 - API + inline worker (Render free): https://helm-api-agents-preview.onrender.com — `/health`, `/health/worker`, `/v1/agents/worker/health`
 - Database: Neon `mute-band-45994041` branch `helm-agents-preview` (`br-old-smoke-binq1ip3`)
-- Production (unchanged, UX 2.0): https://helm-silk-rho.vercel.app · https://helm-api-v8lu.onrender.com
+- **Production (Agents + Intelligence + UX 2.0):** https://helm-silk-rho.vercel.app · https://helm-api-v8lu.onrender.com (Vercel `dpl_DqpzBxFd3r4tFZdupzpeBLwaUMhe`, Render `dep-dc5ukb4o3iic73djd5jg`, inline worker HEALTHY). Production smoke all PASS: `evidence/agents/production/results.md`.
 
 ## Classification
 

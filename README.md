@@ -6,7 +6,7 @@ HELM puts every demo and paper trading account you hold (Binance, Bybit, OKX, Co
 - **Trade with the ring.** Nothing is sent until you've seen the **Trade Impact** and **Risk check** and confirmed. Cancel is selected by default.
 - **Trade-to-Protect** sizes a reduce-only stop from the actual fill. It can also add a stop to a position that has none, and it only says PROTECTED once the exchange lists the stop.
 
-**New on branch `feature/helm-agents` (preview only, not yet in production):**
+**New — HELM Agents + HELM Intelligence (live in production since 29 Nov 2026, 14:34 IST):**
 - **HELM Agents** — persistent, server-side monitoring agents (31 templates: sentinels, strategies, guardians, portfolio) that keep running with the browser and glasses closed, detect conditions on completed candles, prepare proposals and notify you. They **never auto-execute**: every action goes through a fresh preview and your explicit confirm. No LLM is involved.
 - **HELM Intelligence (optional, bring your own key)** — Ask HELM in the companion and on G2 by voice or text, with your own OpenAI / Anthropic / Gemini / xAI / Qwen / DeepSeek / Groq / Mistral / OpenRouter / Together / Fireworks / OpenAI-compatible key (or local Ollama when self-hosting). Keys are AES-256-GCM encrypted; the model can only read data, prepare previews and draft agents. HELM works fully without it, and the operator pays $0 for AI.
 - **Try HELM Basic** — a labelled deterministic market replay to watch an agent trigger, review a proposal and confirm it in an isolated sandbox.

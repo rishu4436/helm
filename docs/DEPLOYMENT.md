@@ -1,6 +1,6 @@
 # Deployment
 
-**Current status (29 Nov 2026, 11:19 IST):** **UX 2.0 is live** on the production companion and API. `helm.ehpk` has been built but **not uploaded** to Even Hub. The UX 2.0 preview services are still up and were not removed.
+**Current status (29 Nov 2026, 14:58 IST):** **HELM Agents + Intelligence are live** on the production companion and API (on top of UX 2.0), with the inline agent worker running. Live trading stays off; agents never execute without an explicit user confirm. `helm.ehpk` has been built but **not uploaded** to Even Hub. The UX 2.0 preview services are still up and were not removed.
 
 | | |
 |---|---|
@@ -10,6 +10,23 @@
 | Repo (`main`) | https://github.com/rishu4436/helm |
 | UX 2.0 preview companion (kept) | https://helm-git-feature-helm-ux-v2-rishu4436s-projects.vercel.app |
 | UX 2.0 preview API (kept) | https://helm-api-ux2-preview.onrender.com |
+
+Production is commit `6d5f4d9` (`feature/helm-agents` fast-forwarded into `main` at 14:31:52 IST).
+
+| Piece | Production id | Notes |
+|---|---|---|
+| Git `main` | `6d5f4d9` | Fast-forward from `6f08a1f`. |
+| Neon `main` (`br-purple-math-biol1pnu`) | migrations `helm_agents` (checksum `2b9b18bf…53b1`) and `helm_intelligence` (`f630db88…1129`) applied ~14:30 IST, **before** the API deploy | Applied through the Neon SQL API as guarded, transactional `DO` blocks and recorded in `_prisma_migrations`. Schema parity with the agents preview branch: 479 columns, 101 indexes, 46 foreign keys. Additive only. The production Neon password was **not** rotated (not approved). |
+| Render `helm-api` (`srv-dc2no8c0916s73alk0v0`) | deploy `dep-dc5ukb4o3iic73djd5jg` (live 29 Nov 2026, 14:34:21 IST) | New env: `HELM_AGENT_WORKER=inline`, `HELM_ADMIN_TOKEN` (48 chars, stored only in the operator's secret store), `HELM_KEEPALIVE_URL=https://helm-api-v8lu.onrender.com` (base URL; the server appends `/health`). `/health/worker`: HEALTHY, 1 inline worker. |
+| Vercel `helm` | deployment `dpl_DqpzBxFd3r4tFZdupzpeBLwaUMhe` (READY 29 Nov 2026, 14:33:58 IST) | Aliased to https://helm-silk-rho.vercel.app. Production client bundle references only `helm-api-v8lu.onrender.com` (the preview API is used only when `NEXT_PUBLIC_VERCEL_ENV === 'preview'`). |
+
+Keep-alive (so the inline agent worker keeps running on the free plan): the API pings its own `/health` every 10 min (`HELM_KEEPALIVE_URL`), and `.github/workflows/keepalive.yml` pings production `/health` every 10 min as a backup. The agents preview API keep-alive is set to `off` (deploy `dep-dc5ukc95efls7392svk0`) so production + preview do not exceed the shared 750 free instance hours per month. Emergency stop: `HELM_AGENT_KILL_SWITCH=true` or `POST /v1/admin/agents/kill-switch` with the `x-helm-admin-token` header (404 without it).
+
+Production smoke after go-live (14:36–14:58 IST): see `evidence/agents/production/results.md`. All PASS: health + worker, API smoke 13/13, agent acceptance on Binance SIMULATED, Playwright hosted 9/9 (hosted smoke, agents flow, Try HELM Basic replay, Ask HELM, OKX form).
+
+**Rollback for this release:** Vercel → `dpl_8zFuWhpnXwUX2HzDiqPcbFRCz3nm`, Render → `dep-dc5rou17lnhs73d3gvr0` (previous UX 2.0 release below). The new tables can stay; the older code ignores them.
+
+### Previous release (UX 2.0, 29 Nov 2026, 11:19 IST)
 
 Production is commit `9923b26` (`Preview smoke re-run after cold-start redeploy…`).
 
@@ -22,9 +39,9 @@ Production is commit `9923b26` (`Preview smoke re-run after cold-start redeploy�
 
 Public visitors use **SIMULATED** accounts (or their own demo keys). The owner's Binance/Bybit demo keys are **not** stored on the hosted Vercel or Render services. Vercel production/preview/development env vars contain only `NEXT_PUBLIC_HELM_API` (the public API URL). `HELM_LIVE_TRADING=false`. Spoken commands on the free hosted API fall back to typed input or a labelled TEST STT. A GitHub Actions cron pings `/health` every 10 minutes so the free Render service does not sleep.
 
-## HELM Agents + Intelligence preview (branch `feature/helm-agents`) — preview only, NOT production
+## HELM Agents + Intelligence preview (branch `feature/helm-agents`)
 
-Production above is unchanged (UX 2.0). The agents/AI work is deployed only to preview infrastructure:
+This was the pre-release preview; the same code is now in production (see the top). The preview infrastructure is kept:
 
 | Piece | Preview | Notes |
 |---|---|---|
@@ -61,7 +78,7 @@ The Dockerfiles/compose file are **not build-verified on this box** (no Docker a
 - Apply schema first: `DATABASE_URL=<direct url> pnpm --filter @helm/api db:deploy`. Both agent/AI migrations are additive.
 - Backups: Neon point-in-time restore (history window depends on the Neon plan; the free plan keeps only a short window) and/or `pg_dump` nightly for self-hosted (`docker compose exec db pg_dump -U helm helm > helm-$(date +%F).sql`).
 - Rollback: redeploy the previous Render deploy / Vercel deployment; the new tables can stay (older code ignores them). Emergency stop for agents without rollback: `HELM_AGENT_KILL_SWITCH=true` or the admin kill-switch route.
-- Going to production needs the owner's explicit approval: merge `feature/helm-agents` → `main`, apply the two migrations to Neon `main`, set `HELM_AGENT_WORKER` and (optionally) `HELM_ADMIN_TOKEN` on `helm-api`, redeploy API and companion.
+- Done on 29 Nov 2026 with the owner's approval (see the top): merge `feature/helm-agents` → `main`, apply the two migrations to Neon `main`, set `HELM_AGENT_WORKER` and (optionally) `HELM_ADMIN_TOKEN` on `helm-api`, redeploy API and companion.
 
 ### Production smoke (29 Nov 2026)
 
