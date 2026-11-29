@@ -419,10 +419,10 @@ export function shieldScreen(m: ShieldModel, c: ViewCtx): ScreenSpec {
 }
 
 // ---------- MORE / SETTINGS / HELP ----------
-export type MoreId = 'shield' | 'compass' | 'emergency' | 'protect' | 'accounts' | 'recipes' | 'receipts' | 'settings' | 'help' | 'device' | 'diagnostics'
+export type MoreId = 'ask' | 'shield' | 'compass' | 'emergency' | 'protect' | 'accounts' | 'recipes' | 'receipts' | 'settings' | 'help' | 'device' | 'diagnostics'
 export function moreItems(c: ViewCtx): MenuItem<MoreId>[] {
   return [
-    { id: 'shield', label: term('shield', c.mode) }, { id: 'protect', label: 'Protect positions (add stops)' }, { id: 'emergency', label: 'Emergency review' },
+    { id: 'ask', label: 'Ask HELM (voice assistant)' }, { id: 'shield', label: term('shield', c.mode) }, { id: 'protect', label: 'Protect positions (add stops)' }, { id: 'emergency', label: 'Emergency review' },
     { id: 'compass', label: 'Exposure Compass' }, { id: 'receipts', label: 'Receipts' }, { id: 'accounts', label: 'Accounts & connection status' }, { id: 'recipes', label: 'Trading recipes' },
     { id: 'settings', label: 'Settings: mode, privacy, alerts' }, { id: 'help', label: 'Help & tutorial' }, { id: 'device', label: 'This device' }, { id: 'diagnostics', label: 'Diagnostics' },
   ]
@@ -514,6 +514,7 @@ export function agentsItems(s: AgentSummaryLite, c: ViewCtx): MenuItem[] {
   const out: MenuItem[] = s.proposals.slice(0, 4).map(p => ({ id: 'proposal', ref: p.id, label: propLabel(p, c) }))
   for (const a of s.agents.slice(0, 8)) out.push({ id: 'agent', ref: a.id, label: `${a.status === 'ACTIVE' ? '●' : '○'} ${a.name} · ${a.status === 'ACTIVE' ? RUN_SHORT[a.runState] ?? a.runState.toLowerCase() : a.status.toLowerCase()}` })
   if (s.active) out.push({ id: 'pause-all', label: 'Pause all agents' })
+  out.push({ id: 'ask', label: 'Ask HELM: create or manage by voice' })
   out.push({ id: 'back', label: 'Back' })
   return out
 }
@@ -536,3 +537,38 @@ export function agentProposalScreen(p: AgentSummaryLite['proposals'][number], it
   const body = `${p.agentName}\nprepared: ${what}\n${p.account}\nNo order placed. You confirm a fresh preview.`
   return detailScreen({ key: `aprop-${p.id}`, title: p.status === 'BLOCKED' ? 'BLOCKED BY RISK' : 'AGENT OPPORTUNITY', context: 'not an order', body, bodyLines: 4, items, hint: hints(c, 'select'), bind: p.id })
 }
+
+// ---------- ASK HELM (G2 conversation) ----------
+/** Word-wraps assistant text for the lens (no word is cut mid-way unless longer than a line). */
+export function wrapText(s: string, width = 44, maxLines = 5): string[] {
+  const out: string[] = []
+  for (const para of s.replace(/\r/g, '').split('\n')) {
+    let line = ''
+    for (const w of para.split(/\s+/).filter(Boolean)) {
+      if (!line) line = w.slice(0, width)
+      else if (line.length + 1 + w.length <= width) line += ` ${w}`
+      else { out.push(line); line = w.slice(0, width) }
+    }
+    out.push(line)
+  }
+  const lines = out.filter((l, i) => l || (i > 0 && out[i - 1]))
+  if (lines.length > maxLines) return [...lines.slice(0, maxLines - 1), `${lines[maxLines - 1]!.slice(0, width - 1)}…`]
+  return lines
+}
+/** Privacy mode hides dollar figures in assistant text too. */
+export const maskMoney = (s: string, c: ViewCtx) => (c.privacy ? s.replace(/\$\s?[\d,]+(\.\d+)?\s?[kKmM]?/g, '$***') : s)
+export interface AskLite { text: string; cards: Array<{ kind: string; data: Record<string, any> }>; engine: string; provider: string | null; model: string | null; fallback: string | null }
+export function askItems(r: AskLite): MenuItem[] {
+  const out: MenuItem[] = []
+  if (r.cards.some(k => k.kind === 'preview' && k.data.preview)) out.push({ id: 'review', label: 'Review the prepared order' })
+  const d = r.cards.find(k => k.kind === 'agent_draft')
+  if (d && d.data.ok !== false) out.push({ id: 'approve', label: 'Approve & start this agent' }, { id: 'draft', label: 'Save agent as draft' })
+  out.push({ id: 'follow', label: 'Ask a follow-up' }, { id: 'new', label: 'New conversation' }, { id: 'done', label: 'Done' })
+  return out
+}
+export function askAnswerScreen(r: AskLite, items: MenuItem[], c: ViewCtx): ScreenSpec {
+  const src = r.engine === 'llm' ? `${r.provider ?? 'AI'}` : r.engine === 'safety' ? 'safety' : 'no AI'
+  const lines = wrapText(maskMoney(r.text, c), 44, 4)
+  return menuScreen('ask-answer', 'ASK HELM', src.slice(0, 16), items, hints(c), lines.join('\n'), Math.max(1, lines.length))
+}
+export const askListeningScreen = (secs: number, hint: string) => cardScreen({ key: 'ask-listening', title: 'ASK HELM', context: `${secs}s`, body: `Ask anything, e.g.\n"${hint}"\n\nHELM prepares; you confirm.\nTap when done.`, hint: 'tap: done · double-tap: cancel' })

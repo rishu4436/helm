@@ -23,7 +23,7 @@ import type { ViewCtx } from '../ux/format'
 import { usdOf } from '../ux/format'
 import { EXPLAIN, term } from '../ux/terms'
 import * as M from '../ux/model'
-import type { AgentSummary, HelmBackend, VoiceContext, VoiceResult } from './backend'
+import type { AskResult, AgentSummary, HelmBackend, VoiceContext, VoiceResult } from './backend'
 
 export type Input = { kind: 'tap'; index?: number; name?: string; source: 'list' | 'text' | 'sys' } | { kind: 'double' } | { kind: 'swipe'; dir: 'up' | 'down' }
 export interface Host {
@@ -928,6 +928,7 @@ export class Controller {
       tickMs: 15000, onTick: async () => { try { const n = await this.backend.agents(); this.agentSum = n; if (this.view?.name === 'agents' && !this.busy) await this.replace(this.agentsView(n)) } catch { /* keep last */ } },
       onItem: async it => {
         if (it.id === 'back') return this.back()
+        if (it.id === 'ask') return this.askListen()
         if (it.id === 'pause-all') { const n = await this.backend.pauseAllAgents().catch(() => 0); this.log(`paused ${n} agents`); return this.replace(this.infoView('agents-paused', 'AGENTS PAUSED', `${n}`, `${n} agent(s) paused.\nExisting exchange orders and stops\nwere not changed.`, [{ id: 'back', label: 'Back' }], () => this.openAgents('replace'))) }
         if (it.id === 'agent') { const a = sum.agents.find(x => x.id === it.ref); return a ? this.push(this.agentDetailView(a)) : undefined }
         if (it.id === 'proposal') { const p = sum.proposals.find(x => x.id === it.ref); return p ? this.push(this.agentProposalView(p)) : undefined }
@@ -967,6 +968,7 @@ export class Controller {
       name: 'more', items, build: () => V.moreScreen(this.ctx),
       onItem: it => {
         switch (it.id as V.MoreId) {
+          case 'ask': return this.askListen()
           case 'shield': return this.openShield()
           case 'protect': return this.openProtectList()
           case 'emergency': return this.openEmergency()
@@ -1024,6 +1026,63 @@ export class Controller {
     return {
       name: 'help', items, build: () => V.helpScreen(this.ctx),
       onItem: it => (it.id === 'tutorial' ? this.replaceRoot(this.onboardWelcomeView()) : body[it.id] ? this.push(this.infoView(`help-${it.id}`, body[it.id]![0], 'help', body[it.id]![1])) : undefined),
+    }
+  }
+
+  // ---------------- ASK HELM (G2 conversation) ----------------
+  /** Conversation context survives follow-ups; it resets after 10 min idle or "New conversation". */
+  private askConv: { id: string | null; at: number } = { id: null, at: 0 }
+  private askConvId() { return this.now() - this.askConv.at > 600_000 ? null : this.askConv.id }
+  async askListen(): Promise<unknown> {
+    const examples = ["What's my portfolio worth?", 'Alert me when ETH drops below 2500', 'Buy 50 dollars of BTC', 'Pause all agents']
+    if (!this.host.mic) {
+      const items: MenuItem[] = examples.map(e => ({ id: 'say', ref: e, label: `"${e}"` }))
+      items.push({ id: 'back', label: 'Back' })
+      return this.push({ name: 'ask-examples', items, build: () => V.listScreen('ask-examples', 'ASK HELM', 'typed', items, this.ctx, 'No microphone here: pick a phrase'), onItem: it => (it.id === 'back' ? this.back() : this.ask({ transcript: it.ref! })) })
+    }
+    const ok = await this.host.mic.start()
+    this.log(`ask mic ${ok ? 'open' : 'unavailable'}`)
+    const started = this.now()
+    let done = false
+    const finish = async () => {
+      if (done) return
+      done = true
+      const audio = await this.host.mic!.stop()
+      return this.ask(audio ?? { audioBase64: 'AA==', sampleRate: 16000 })
+    }
+    const v: View = {
+      name: 'ask-listening', transient: true, build: () => V.askListeningScreen(Math.round((this.now() - started) / 1000), examples[0]!),
+      tickMs: 1000, onTick: () => (this.now() - started >= 10000 ? finish() : this.redraw()),
+      onTap: finish, onBack: async () => { done = true; await this.host.mic!.stop(); await this.back(); return true },
+    }
+    if (this.view && !this.view.transient) this.stack.push(this.view)
+    return this.show(v)
+  }
+  /** Typed or spoken question → server (deterministic or the user's own AI) → answer + the next safe step. */
+  async ask(input: { transcript?: string; audioBase64?: string; sampleRate?: number }): Promise<unknown> {
+    let r: AskResult
+    try { r = await this.load('Thinking', () => this.backend.ask(input, this.askConvId())) } catch (e) { if (e instanceof Canceled) return; return this.fail('ASK HELM', e) }
+    if (r.needsTyping) return this.push(this.recoveryView('ASK HELM', r.message ?? 'Speech-to-text unavailable', [{ id: 'retry', label: 'Try again' }, { id: 'back', label: 'Back' }], { onItem: it => (it.id === 'retry' ? this.askListen() : this.back()) }))
+    this.askConv = { id: r.conversationId, at: this.now() }
+    this.log(`ask "${(r.transcript ?? input.transcript ?? '').slice(0, 40)}" → ${r.engine}${r.cards.length ? ` [${r.cards.map(c => c.kind).join(',')}]` : ''}`)
+    return this.push(this.askAnswerView(r))
+  }
+  private askAnswerView(r: AskResult): View {
+    const items = V.askItems(r)
+    return {
+      name: 'ask-answer', items, build: () => V.askAnswerScreen(r, items, this.ctx),
+      onItem: async it => {
+        if (it.id === 'review') { const p = r.cards.find(c => c.kind === 'preview')?.data.preview as PreviewResp | undefined; return p ? this.runPreview(async () => p, null) : undefined }
+        if (it.id === 'approve' || it.id === 'draft') {
+          const d = r.cards.find(c => c.kind === 'agent_draft')!.data
+          try { await this.backend.saveAgentDraft(String(d.name), d.policy as Record<string, unknown>, it.id === 'approve') } catch (e) { return this.push(this.recoveryView('AGENT', `${(e as Error).message}`.slice(0, 80), [{ id: 'back', label: 'Back' }])) }
+          this.log(`ask agent ${it.id === 'approve' ? 'approved' : 'saved as draft'}: ${d.name}`)
+          return this.replace(this.infoView('ask-agent-saved', it.id === 'approve' ? 'AGENT STARTED' : 'AGENT SAVED', '', it.id === 'approve' ? `${String(d.name).slice(0, 40)}\nruns on the HELM server 24/7.\nIt only alerts or prepares: every\norder still needs your confirmation.` : `${String(d.name).slice(0, 40)}\nsaved as a draft. Approve it in\nAgent Studio when ready.`, [{ id: 'agents', label: 'Open Agents' }, { id: 'back', label: 'Back' }], x => (x.id === 'agents' ? this.openAgents('replace') : this.back())))
+        }
+        if (it.id === 'follow') return this.askListen()
+        if (it.id === 'new') { this.askConv = { id: null, at: 0 }; return this.askListen() }
+        return this.back()
+      },
     }
   }
 

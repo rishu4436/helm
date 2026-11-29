@@ -2,7 +2,7 @@
 import { call, type PreviewResp, type Receipt, type Ticket } from '../api'
 import type { Acct, ActivityPayload, PortfolioPayload, Prefs, Snapshot, VenueQuote, WatchItem } from '../ux/types'
 import { withDefaults } from '../ux/types'
-import type { AgentSummary, HelmBackend, VoiceContext, VoiceResult } from './backend'
+import type { AgentSummary, HelmBackend, VoiceContext, VoiceResult, AskResult } from './backend'
 
 export class LiveBackend implements HelmBackend {
   readonly kind = 'live' as const
@@ -39,4 +39,14 @@ export class LiveBackend implements HelmBackend {
   pauseAllAgents() { return this.send<{ paused: number }>('POST', '/v1/agents/pause-all', {}).then(r => r.paused) }
   reviewAgentProposal(id: string) { return this.send<{ preview: PreviewResp }>('POST', `/v1/agent-proposals/${encodeURIComponent(id)}/review`, {}).then(r => r.preview) }
   async dismissAgentProposal(id: string) { await this.send('POST', `/v1/agent-proposals/${encodeURIComponent(id)}/dismiss`, {}) }
+  ask(input: { transcript?: string; audioBase64?: string; sampleRate?: number }, conversationId: string | null) {
+    return input.transcript
+      ? this.send<AskResult>('POST', '/v1/ai/chat', { message: input.transcript, conversationId, channel: 'g2' }, 90000)
+      : this.send<AskResult>('POST', '/v1/ai/voice', { audioBase64: input.audioBase64, sampleRate: input.sampleRate ?? 16000, conversationId, channel: 'g2' }, 90000)
+  }
+  async saveAgentDraft(name: string, policy: Record<string, unknown>, activate: boolean) {
+    const r = await this.send<{ agent: { id: string } }>('POST', '/v1/agents', { name, policy })
+    if (activate) await this.send('POST', `/v1/agents/${encodeURIComponent(r.agent.id)}/activate`, { approve: true, version: 1 })
+    return { id: r.agent.id }
+  }
 }

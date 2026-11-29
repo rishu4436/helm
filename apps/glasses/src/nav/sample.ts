@@ -6,7 +6,7 @@ import type { PreviewResp, Receipt, Ticket } from '../api'
 import type { Acct, ActivityItem, ActivityPayload, PHolding, PortfolioPayload, POrder, PPosition, Prefs, Snapshot, VenueQuote, WatchItem } from '../ux/types'
 import { DEFAULT_PREFS, withDefaults } from '../ux/types'
 import { isLong, posKey, sym } from '../ux/model'
-import type { AgentSummary, HelmBackend, VoiceContext, VoiceResult } from './backend'
+import type { AgentSummary, AskResult, HelmBackend, VoiceContext, VoiceResult } from './backend'
 import { resolveVoiceLocally } from './voice-local'
 
 export const SAMPLE_PX: Record<string, number> = { BTC: 59420, ETH: 1656, SOL: 92.4, BNB: 610 }
@@ -191,4 +191,19 @@ export class SampleBackend implements HelmBackend {
     return this.preview({ accountId: 's-bin', asset: 'BTC', product: 'spot', side: 'BUY', type: 'MARKET', notional: p.notionalUsd ?? '50' } as Ticket)
   }
   async dismissAgentProposal(id: string) { this.sampleProposals = this.sampleProposals.filter(x => x.id !== id) }
+  /** Sample Ask HELM: deterministic, labelled, no AI and nothing leaves the device. */
+  async ask(input: { transcript?: string }, conversationId: string | null): Promise<AskResult> {
+    const t = (input.transcript ?? '').toLowerCase()
+    const base = { conversationId: conversationId ?? 'sample-conv', transcript: input.transcript, engine: 'deterministic', provider: null, model: null, fallback: null }
+    if (/pause all/.test(t)) { const n = await this.pauseAllAgents(); return { ...base, text: `Paused ${n} agent(s). Existing orders and stops were not changed.`, cards: [{ kind: 'agent_paused', data: { all: true } }] } }
+    if (/portfolio|worth|value/.test(t)) { const { portfolio } = await this.portfolio(); return { ...base, text: `Net value $${Number(portfolio.netLiquidationUsd).toFixed(2)} (SAMPLE data).`, cards: [] } }
+    if (/\bbuy\b/.test(t)) { const m = t.match(/(\d+)/); const n = m ? m[1]! : '50'; return { ...base, text: `Prepared a BUY BTC $${n} preview (SAMPLE). Review and confirm it yourself.`, cards: [{ kind: 'preview', data: { preview: await this.preview({ accountId: 's-bin', asset: 'BTC', product: 'spot', side: 'BUY', type: 'MARKET', notional: n } as Ticket) } }] } }
+    if (/alert|notify|watch/.test(t)) return { ...base, text: 'Drafted "ETH below 2500" (SAMPLE). Approve to start monitoring.', cards: [{ kind: 'agent_draft', data: { name: 'ETH below 2500', summary: 'Notify when ETH closes below 2500 (5m)', ok: true, policy: { category: 'sentinel', mode: 'monitor' } } }] }
+    return { ...base, text: 'Sample mode understands: portfolio, buy $50 of BTC, alert me when ETH drops below 2500, pause all agents.', cards: [] }
+  }
+  async saveAgentDraft(name: string, _policy: Record<string, unknown>, activate: boolean) {
+    const id = `sa-${this.sampleAgents.length + 1}`
+    this.sampleAgents = [...this.sampleAgents, { id, name, status: activate ? 'ACTIVE' : 'DRAFT', runState: activate ? 'WAITING' : 'IDLE', lastOutcome: null, lastEvaluatedAt: null }]
+    return { id }
+  }
 }

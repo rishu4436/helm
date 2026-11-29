@@ -9,12 +9,12 @@ import { HelmMark } from './brand'
 export const NAV: Array<{ group: string; items: Array<{ href: string; label: string; icon: string }> }> = [
   { group: 'Overview', items: [{ href: '/dashboard', label: 'Dashboard', icon: '◎' }, { href: '/portfolio', label: 'Portfolio', icon: '▤' }, { href: '/positions', label: 'Positions & orders', icon: '≡' }] },
   { group: 'Trade', items: [{ href: '/terminal', label: 'Terminal', icon: '⌁' }, { href: '/protect', label: 'Trade-to-Protect', icon: '⛉' }, { href: '/recipes', label: 'Recipes', icon: '❖' }, { href: '/voice', label: 'Voice Studio', icon: '◉' }] },
-  { group: 'Agents', items: [{ href: '/agents', label: 'Agent Studio', icon: '◈' }, { href: '/agents/backtest', label: 'Backtest lab', icon: '⟲' }] },
+  { group: 'Agents', items: [{ href: '/agents', label: 'Agent Studio', icon: '◈' }, { href: '/agents/backtest', label: 'Backtest lab', icon: '⟲' }, { href: '/ask', label: 'Ask HELM', icon: '✦' }] },
   { group: 'Risk', items: [{ href: '/shield', label: 'Shield & Compass', icon: '✧' }, { href: '/pulse', label: 'Activity & alerts', icon: '∿' }] },
   { group: 'Markets', items: [{ href: '/markets', label: 'Market intelligence', icon: '⇅' }] },
   { group: 'Glasses', items: [{ href: '/vision', label: 'Vision', icon: '◐' }, { href: '/devices', label: 'Devices', icon: '▭' }] },
   { group: 'Records', items: [{ href: '/history', label: 'History & receipts', icon: '☰' }] },
-  { group: 'Account', items: [{ href: '/connect', label: 'Exchanges', icon: '⊕' }, { href: '/security', label: 'Security', icon: '⚿' }, { href: '/settings', label: 'Settings', icon: '⚙' }, { href: '/diagnostics', label: 'Diagnostics', icon: '✓' }] },
+  { group: 'Account', items: [{ href: '/connect', label: 'Exchanges', icon: '⊕' }, { href: '/security', label: 'Security', icon: '⚿' }, { href: '/settings', label: 'Settings', icon: '⚙' }, { href: '/settings/ai', label: 'AI Intelligence', icon: '✦' }, { href: '/diagnostics', label: 'Diagnostics', icon: '✓' }] },
 ]
 
 interface Shell { me: { email: string; displayName: string | null; guest?: boolean } | null; accounts: Account[]; reloadAccounts: () => Promise<void> }
