@@ -184,9 +184,9 @@ export async function killSwitch(prisma: PrismaClient): Promise<{ on: boolean; r
 export interface StoredTicket { kind: string; accountId: string; instrumentId: string; side: 'BUY' | 'SELL'; notional?: string | null; quantity?: string | null; fraction?: string | null; leverage?: string | null; stopOffsetPercent?: string | null; reduceOnly?: boolean }
 
 /** Fresh executable preview through the existing HELM engines (Vision estimate + Shield). */
-export async function freshPreview(ctx: AgentCtx, userId: string, t: StoredTicket) {
-  if (t.kind === 'protect') return previewProtectExisting(ctx, userId, { accountId: t.accountId, instrumentId: t.instrumentId, stopOffsetPercent: t.stopOffsetPercent ?? '3' })
-  return previewTrade(ctx, userId, { accountId: t.accountId, instrumentId: t.instrumentId, side: t.side, type: 'MARKET', notional: t.notional ?? null, quantity: t.quantity ?? null, fraction: t.fraction ?? null, leverage: t.leverage ?? null, stopOffsetPercent: t.stopOffsetPercent ?? null, reduceOnly: t.reduceOnly ?? false })
+export async function freshPreview(ctx: AgentCtx, userId: string, t: StoredTicket, agentProposalId: string | null = null) {
+  if (t.kind === 'protect') return previewProtectExisting(ctx, userId, { accountId: t.accountId, instrumentId: t.instrumentId, stopOffsetPercent: t.stopOffsetPercent ?? '3', agentProposalId })
+  return previewTrade(ctx, userId, { accountId: t.accountId, instrumentId: t.instrumentId, side: t.side, type: 'MARKET', notional: t.notional ?? null, quantity: t.quantity ?? null, fraction: t.fraction ?? null, leverage: t.leverage ?? null, stopOffsetPercent: t.stopOffsetPercent ?? null, reduceOnly: t.reduceOnly ?? false, agentProposalId })
 }
 
 export function proposalView(p: { id: string; agentId: string; status: string; kind: string; mode: string; accountId: string; instrumentId: string | null; side: string | null; notionalUsd: unknown; quantity: unknown; leverage: unknown; stopLossPct: unknown; takeProfitPct: unknown; triggerPrice: unknown; marketDataAt: Date | null; snapshot: unknown; expiresAt: Date; orderProposalId: string | null; orderId: string | null; result: unknown; createdAt: Date; respondedAt: Date | null; version: number }, agentName?: string) {
@@ -213,15 +213,27 @@ export async function reviewProposal(ctx: AgentCtx, userId: string, id: string) 
   if (p.expiresAt <= new Date()) { await prisma.agentProposal.update({ where: { id }, data: { status: 'EXPIRED' } }); throw httpErr(410, 'PROPOSAL_EXPIRED', 'This opportunity expired. HELM will not execute stale proposals.') }
   const pol = p.agent.policy as AgentPolicy
   const dayStart = new Date(); dayStart.setUTCHours(0, 0, 0, 0)
-  const execToday = await prisma.agentProposal.count({ where: { agentId: p.agentId, status: 'EXECUTED', respondedAt: { gte: dayStart } } })
+  const execToday = await prisma.agentProposal.count({ where: { agentId: p.agentId, OR: [{ status: 'EXECUTED', respondedAt: { gte: dayStart } }, { status: 'EXECUTING' }] } })
   if (execToday >= pol.limits.maxDailyOrders) throw httpErr(429, 'AGENT_DAILY_ORDERS', `This agent reached its limit of ${pol.limits.maxDailyOrders} authorised orders today`)
   const ticket = (p.snapshot as unknown as { ticket: StoredTicket }).ticket
-  const pv = await freshPreview(ctx, userId, ticket)
+  const pv = await freshPreview(ctx, userId, ticket, id)
   const est = (pv.preview as { estimatedPrice?: string | null }).estimatedPrice
   const trig = p.triggerPrice ? Number(p.triggerPrice) : null
   const drift = est && trig ? (Math.abs(Number(est) - trig) / trig) * 100 : null
   const material = drift !== null && drift > DRIFT_PCT
-  await prisma.agentProposal.update({ where: { id }, data: { status: 'REVIEWING', orderProposalId: pv.proposalId } })
+  // ONE executable preview per opportunity: under a row lock, every earlier preview of this opportunity (and its
+  // confirmation token) is superseded atomically and the opportunity points at the new one only.
+  const ok = await prisma.$transaction(async tx => {
+    const [cur] = await tx.$queryRaw<Array<{ status: string; orderProposalId: string | null }>>`SELECT status, "orderProposalId" FROM "AgentProposal" WHERE id = ${id} FOR UPDATE`
+    if (!cur || !['OPEN', 'REVIEWING'].includes(cur.status)) { await tx.orderProposal.updateMany({ where: { id: pv.proposalId }, data: { status: 'SUPERSEDED' } }); return cur?.status ?? 'GONE' }
+    await tx.orderProposal.updateMany({ where: { OR: [{ agentProposalId: id }, ...(cur.orderProposalId ? [{ id: cur.orderProposalId }] : [])], id: { not: pv.proposalId }, status: { in: ['OPEN', 'BLOCKED'] } }, data: { status: 'SUPERSEDED' } })
+    // A concurrent review that committed first may have superseded OUR preview before we got the lock: the last
+    // committer wins, so re-open ours (its token has not been returned to anyone yet). Exactly one stays OPEN.
+    await tx.orderProposal.updateMany({ where: { id: pv.proposalId, status: 'SUPERSEDED', usedAt: null }, data: { status: 'OPEN' } })
+    await tx.agentProposal.update({ where: { id }, data: { status: 'REVIEWING', orderProposalId: pv.proposalId } })
+    return true
+  })
+  if (ok !== true) throw httpErr(409, 'PROPOSAL_CLOSED', `This proposal is ${ok}`)
   await decision(prisma, { id: p.agentId, userId, currentVersion: p.version }, 'USER_REVIEW', `Fresh preview generated for proposal ${id}${material ? ` — price moved ${drift!.toFixed(2)}% since the trigger` : ''}`, { proposalId: id, orderProposalId: pv.proposalId, verdict: (pv.risk as { verdict?: string }).verdict, driftPct: drift })
   return {
     proposal: proposalView(p, p.agent.name),
@@ -236,6 +248,7 @@ export async function dismissProposal(ctx: AgentCtx, userId: string, id: string)
   if (!p) throw httpErr(404, 'NOT_FOUND', 'Proposal not found')
   if (!['OPEN', 'REVIEWING', 'BLOCKED'].includes(p.status)) throw httpErr(409, 'PROPOSAL_CLOSED', `This proposal is ${p.status}`)
   const u = await ctx.prisma.agentProposal.update({ where: { id }, data: { status: 'DISMISSED', respondedAt: new Date() } })
+  await ctx.prisma.orderProposal.updateMany({ where: { OR: [{ agentProposalId: id }, ...(p.orderProposalId ? [{ id: p.orderProposalId }] : [])], status: 'OPEN' }, data: { status: 'SUPERSEDED' } })
   await decision(ctx.prisma, { id: p.agentId, userId, currentVersion: p.version }, 'USER_DISMISSED', `Proposal ${id} dismissed. No order placed.`, { proposalId: id })
   await ctx.prisma.agent.updateMany({ where: { id: p.agentId, runState: 'AWAITING_APPROVAL' }, data: { runState: 'WAITING' } })
   return proposalView(u)

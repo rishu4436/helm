@@ -17,9 +17,11 @@ import { deliverPending, notify, pollTelegramLinks } from './notify'
 import { agentView, decision, freshPreview, killSwitch, type AgentCtx, type AgentStateJson, type SimLedger, type StoredTicket } from './service'
 
 export const WORKER_VERSION = 'agents-1.0.0'
-export interface WorkerOptions { workerId?: string; mode?: 'inline' | 'standalone' | 'test'; tickMs?: number; batch?: number; perUser?: number; leaseMs?: number; concurrency?: number; md?: MarketDataService; now?: () => number; log?: (msg: string, o?: Record<string, unknown>) => void }
+export interface WorkerOptions { workerId?: string; mode?: 'inline' | 'standalone' | 'test'; tickMs?: number; batch?: number; perUser?: number; leaseMs?: number; concurrency?: number; md?: MarketDataService; now?: () => number; log?: (msg: string, o?: Record<string, unknown>) => void; beforeCommit?: (agentId: string, what: 'trigger' | 'proposal' | 'sim') => Promise<void> | void }
 
 type AgentRow = Awaited<ReturnType<PrismaClient['agent']['findUniqueOrThrow']>>
+/** The agent was paused / edited / disabled, or this worker lost its lease, while it was being evaluated. Nothing is committed. */
+export class EvaluationSuperseded extends Error { constructor(readonly why: string) { super(`Evaluation discarded: ${why}`) } }
 const ACCOUNT_KINDS = ['portfolio', 'position']
 const SCALAR_KINDS = ['portfolio', 'position', 'funding_rate', 'time']
 const usesScalars = (n: Node) => usesKinds(n, SCALAR_KINDS)
@@ -45,11 +47,13 @@ export class AgentWorker {
   private lastHousekeeping = 0
   private lastTelegram = 0
   readonly stats = { ticks: 0, claimed: 0, evaluations: 0, triggers: 0, proposals: 0, errors: 0, lastTickMs: 0, maxTickMs: 0, killSwitch: false }
-  private readonly o: Required<Omit<WorkerOptions, 'md' | 'workerId'>>
+  private readonly o: Required<Omit<WorkerOptions, 'md' | 'workerId' | 'beforeCommit'>>
+  private readonly beforeCommit: WorkerOptions['beforeCommit']
 
   constructor(private readonly ctx: AgentCtx, opts: WorkerOptions = {}) {
     this.id = opts.workerId ?? `${hostname()}-${process.pid}-${randomBytes(3).toString('hex')}`
     this.md = opts.md ?? new MarketDataService(undefined, ctx.prisma)
+    this.beforeCommit = opts.beforeCommit
     this.o = { mode: opts.mode ?? 'standalone', tickMs: opts.tickMs ?? 5000, batch: opts.batch ?? 25, perUser: opts.perUser ?? 3, leaseMs: opts.leaseMs ?? 90_000, concurrency: opts.concurrency ?? 4, now: opts.now ?? Date.now, log: opts.log ?? ((m, x) => console.log(JSON.stringify({ t: new Date().toISOString(), worker: this.id, msg: m, ...x }))) }
   }
 
@@ -132,6 +136,24 @@ export class AgentWorker {
     return rows.map(r => r.id)
   }
 
+  /**
+   * Commit point for anything consequential (trigger, proposal, simulated fill). Inside ONE transaction the agent row is
+   * locked (SELECT … FOR UPDATE) and re-checked: still ACTIVE, still leased by THIS worker (lease not expired), and the
+   * policy version is the one that was evaluated. Pause/edit/disable update the same row, so they serialize with this
+   * check: a pause or edit that lands before the commit point always wins and nothing is written.
+   */
+  async guarded<T>(a: AgentRow, what: 'trigger' | 'proposal' | 'sim', fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    if (this.beforeCommit) await this.beforeCommit(a.id, what)
+    return this.prisma.$transaction(async tx => {
+      const [row] = await tx.$queryRaw<Array<{ status: string; currentVersion: number; leaseOwner: string | null; leaseUntil: Date | null }>>`SELECT status, "currentVersion", "leaseOwner", "leaseUntil" FROM "Agent" WHERE id = ${a.id} FOR UPDATE`
+      const why = !row ? 'agent deleted' : row.status !== 'ACTIVE' ? `agent is ${row.status}` : row.leaseOwner !== this.id ? 'lease taken over by another worker'
+        : row.currentVersion !== a.currentVersion ? `policy changed (evaluated v${a.currentVersion}, current v${row.currentVersion})`
+        : row.leaseUntil && row.leaseUntil.getTime() <= this.o.now() ? 'lease expired' : null
+      if (why) throw new EvaluationSuperseded(why)
+      return fn(tx)
+    })
+  }
+
   private async release(a: AgentRow, data: Prisma.AgentUpdateInput) {
     await this.prisma.agent.updateMany({ where: { id: a.id, leaseOwner: this.id }, data: { leaseOwner: null, leaseUntil: null, ...(data as Prisma.AgentUpdateManyMutationInput) } })
   }
@@ -155,6 +177,12 @@ export class AgentWorker {
       this.stats.evaluations++
       await this.release(a, { ...next, nextRunAt: new Date(now.getTime() + policy.monitoring.intervalSec * 1000), attempts: 0, lastError: null, lastEvaluatedAt: now })
     } catch (e) {
+      if (e instanceof EvaluationSuperseded) {
+        // Not a failure: the user paused/edited (or the lease moved). Nothing from this evaluation was committed.
+        await decision(this.prisma, a, 'EVALUATION_DISCARDED', `${e.message}. No trigger, proposal or simulated fill was recorded.`, { reason: e.why })
+        await this.release(a, {})
+        return
+      }
       this.stats.errors++
       const msg = ((e as { helm?: { message?: string } }).helm?.message ?? (e as Error).message ?? 'error').slice(0, 300)
       const attempts = a.attempts + 1
@@ -247,9 +275,9 @@ export class AgentWorker {
       // Trigger row is unique on (agent, dedupeKey): a racing worker cannot create a second one.
       let triggerId: string
       try {
-        const t = await prisma.agentTrigger.create({ data: { agentId: a.id, userId: a.userId, version: a.currentVersion, dedupeKey: d.dedupeKey, barTime: r.barTime ? new Date(r.barTime) : null, price: r.price !== null ? String(r.price) : null, historical: s.historical, trace: toJsonSafe({ rules: r.rules, source, scalars: r.scalars }) as Prisma.InputJsonValue } })
+        const t = await this.guarded(a, 'trigger', tx => tx.agentTrigger.create({ data: { agentId: a.id, userId: a.userId, version: a.currentVersion, dedupeKey: d.dedupeKey, barTime: r.barTime ? new Date(r.barTime) : null, price: r.price !== null ? String(r.price) : null, historical: s.historical, trace: toJsonSafe({ rules: r.rules, source, scalars: r.scalars }) as Prisma.InputJsonValue } }))
         triggerId = t.id
-      } catch { lastOutcome = 'DUPLICATE'; continue }
+      } catch (e) { if (e instanceof EvaluationSuperseded) throw e; lastOutcome = 'DUPLICATE'; continue }
       this.stats.triggers++
       if (s.historical) {
         await decision(prisma, a, 'HISTORICAL_TRIGGER', `HISTORICAL: condition was met on the candle at ${new Date(r.barTime!).toISOString()} while monitoring was not running. No proposal is created from stale data.`, { triggerId, rules: r.rules, price: r.price, source }, 'notice')
@@ -354,12 +382,14 @@ export class AgentWorker {
     const blocked = verdict === 'BLOCK'
     const expiresAt = new Date(Date.now() + policy.proposalTtlSec * 1000)
     const snapshot = { ticket, trigger: base, preview: pv.preview, risk: pv.risk, order: pv.order, account: pv.account, label: pv.label, agentFindings, verdict, notes, preparedAt: new Date().toISOString(), note: 'Snapshot at trigger time. Not executable: review generates a fresh preview.' }
-    const p = await prisma.agentProposal.create({ data: {
+    const p = await this.guarded(a, 'proposal', tx => tx.agentProposal.create({ data: {
       agentId: a.id, userId: a.userId, triggerId, version: a.currentVersion, status: blocked ? 'BLOCKED' : 'OPEN', kind: ticket.kind, mode: policy.mode, accountId: policy.accountId,
       instrumentId: ticket.instrumentId, side: ticket.side, notionalUsd: est.estimatedNotional ?? ticket.notional ?? null, quantity: ticket.quantity ?? null, leverage: ticket.leverage ?? null,
       stopLossPct: act.stopLossPct !== null ? String(act.stopLossPct) : null, takeProfitPct: act.takeProfitPct !== null ? String(act.takeProfitPct) : null,
       triggerPrice: r.price !== null ? String(r.price) : null, marketDataAt: r.barTime ? new Date(r.barTime) : null, snapshot: toJsonSafe(snapshot) as Prisma.InputJsonValue, expiresAt,
-    } })
+    } }))
+    // The trigger-time preview is a snapshot only: its token never left the server; retire it so it can never be confirmed.
+    await prisma.orderProposal.updateMany({ where: { id: pv.proposalId, status: { in: ['OPEN', 'BLOCKED'] } }, data: { status: 'SNAPSHOT' } })
     this.stats.proposals++
     const acctLabel = (pv.account as { alias?: string; environmentLabel?: string }).alias ?? 'account'
     const size = est.estimatedNotional ? `$${Number(est.estimatedNotional).toFixed(2)}` : ticket.quantity ?? ticket.fraction ?? ''
@@ -384,8 +414,10 @@ export class AgentWorker {
     const px = r.price * (policy.action.side === 'BUY' ? 1.0005 : 0.9995)
     const qty = (notional / px) * (policy.action.side === 'BUY' ? 1 : -1)
     sim.cash -= Math.abs(qty) * px * fee; sim.qty = qty; sim.entry = px; sim.trades++
-    await this.prisma.agentSimTrade.create({ data: { agentId: a.id, userId: a.userId, side: policy.action.side, qty: String(Math.abs(qty)), price: String(px), fee: String(Math.abs(qty) * px * fee), reason: 'entry signal' } })
-    await this.prisma.agent.update({ where: { id: a.id }, data: { state: toJsonSafe({ ...st, sim }) as Prisma.InputJsonValue } })
+    await this.guarded(a, 'sim', async tx => {
+      await tx.agentSimTrade.create({ data: { agentId: a.id, userId: a.userId, side: policy.action!.side, qty: String(Math.abs(qty)), price: String(px), fee: String(Math.abs(qty) * px * fee), reason: 'entry signal' } })
+      await tx.agent.update({ where: { id: a.id }, data: { state: toJsonSafe({ ...st, sim }) as Prisma.InputJsonValue } })
+    })
     await decision(this.prisma, a, 'SIM_EXECUTED', `SIMULATED ${policy.action.side} ${Math.abs(qty).toFixed(6)} @ ${px.toFixed(2)} on the isolated HELM ledger (not an exchange)`, { triggerId, price: px, qty }, 'notice')
     await notify(this.prisma, { userId: a.userId, agentId: a.id, severity: 'info', title: `HELM Agent: ${a.name}`, body: `SIMULATED ${policy.action.side} at ${px.toFixed(2)} on the HELM simulated ledger. Nothing was sent to an exchange.`, dedupeKey: `sim:${triggerId}`, channels: ['in_app'] })
     return 'TRIGGERED'
@@ -405,7 +437,7 @@ export class AgentWorker {
     else if (policy.strategy.exit && evaluateAt(policy.strategy.exit, cache, cache.candles.length - 1, {}, now.getTime()).satisfied) { exitPx = bar.close; reason = 'exit rule' }
     if (exitPx === null) { st.sim = sim; return }
     const pnl = (exitPx - sim.entry) * sim.qty - Math.abs(sim.qty) * exitPx * 0.001
-    await this.prisma.agentSimTrade.create({ data: { agentId: a.id, userId: a.userId, side: long ? 'SELL' : 'BUY', qty: String(Math.abs(sim.qty)), price: String(exitPx), fee: String(Math.abs(sim.qty) * exitPx * 0.001), pnl: String(pnl), reason } })
+    await this.guarded(a, 'sim', tx => tx.agentSimTrade.create({ data: { agentId: a.id, userId: a.userId, side: long ? 'SELL' : 'BUY', qty: String(Math.abs(sim.qty)), price: String(exitPx), fee: String(Math.abs(sim.qty) * exitPx * 0.001), pnl: String(pnl), reason } }))
     st.sim = { ...sim, cash: sim.cash + pnl, qty: 0, entry: null, realizedPnl: sim.realizedPnl + pnl }
     await decision(this.prisma, a, 'SIM_EXECUTED', `SIMULATED exit (${reason}) @ ${exitPx.toFixed(2)}, PnL ${pnl.toFixed(2)} (isolated ledger)`, { price: exitPx, pnl, reason })
   }

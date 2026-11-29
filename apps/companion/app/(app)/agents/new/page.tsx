@@ -23,7 +23,7 @@ const initial: Draft = {
   name: '', category: 'sentinel', accountId: '', asset: 'BTC', product: 'spot', accountWide: false, templateId: 'price_threshold', params: {}, custom: false, root: { type: 'group', op: 'and', children: [blankRule()] }, timeframe: '15m',
   intervalSec: 60, triggerOn: 'edge', cooldownSec: 900, maxTriggers: 10, consecutive: 1, rearm: true, startAt: '', expiresAt: '',
   mode: 'monitor', actionKind: 'entry', side: 'BUY', sizing: 'notional', size: '50', leverage: 1, stopLossPct: '', takeProfitPct: '',
-  maxOrderNotionalUsd: '200', maxLeverage: 2, maxTotalExposureUsd: '1000', maxDailyProposals: 5, maxDailyOrders: 3, proposalTtlSec: 3600, simCapitalUsd: '10000', channels: ['in_app', 'g2'], minSeverity: 'notice',
+  maxOrderNotionalUsd: '200', maxLeverage: 2, maxTotalExposureUsd: '10000', maxDailyProposals: 5, maxDailyOrders: 3, proposalTtlSec: 3600, simCapitalUsd: '10000', channels: ['in_app', 'g2'], minSeverity: 'notice',
 }
 
 export default function NewAgentPage() { return <Suspense fallback={null}><Wizard /></Suspense> }

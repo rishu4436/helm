@@ -49,7 +49,7 @@ const breakout = (accountId: string, over: Record<string, unknown> = {}) => ({
   category: 'strategy', objective: 'trading_strategy', accountId, instrument: { asset: 'BTC', product: 'perp' },
   strategy: { version: 1, timeframe: '1m', root: { type: 'rule', left: { kind: 'price', field: 'close' }, op: 'crosses_above', right: { kind: 'const', value: 61000 } }, template: { id: 'price_breakout', params: { level: 61000 } } },
   mode: 'approval', action: { side: 'BUY', sizing: { type: 'notional', value: '200' }, leverage: 2, stopLossPct: 3 },
-  limits: { maxOrderNotionalUsd: '200', maxLeverage: 2, maxTotalExposureUsd: '5000' }, monitoring: { intervalSec: 15, cooldownSec: 0 }, ...over,
+  limits: { maxOrderNotionalUsd: '200', maxLeverage: 2, maxTotalExposureUsd: '20000' }, monitoring: { intervalSec: 15, cooldownSec: 0 }, ...over,
 })
 async function createActive(t: string, policy: Record<string, unknown>, name = 'BTC Breakout') {
   const c = await app.inject({ method: 'POST', url: '/v1/agents', headers: H(t), payload: { name, policy } })
@@ -59,7 +59,7 @@ async function createActive(t: string, policy: Record<string, unknown>, name = '
   expect(a.statusCode, a.body).toBe(200)
   return id
 }
-const mkWorker = (id: string, leaseMs = 90_000) => new AgentWorker({ prisma, key: (app as unknown as { helmCtx: { key: Buffer } }).helmCtx.key, adapters: makeAdapterFactory(fakeFetch) }, { workerId: id, mode: 'test', md, now: () => clock.t, leaseMs, log: () => {} })
+const mkWorker = (id: string, leaseMs = 90_000, beforeCommit?: (agentId: string, what: 'trigger' | 'proposal' | 'sim') => Promise<void> | void) => new AgentWorker({ prisma, key: (app as unknown as { helmCtx: { key: Buffer } }).helmCtx.key, adapters: makeAdapterFactory(fakeFetch) }, { workerId: id, mode: 'test', md, now: () => clock.t, leaseMs, log: () => {}, beforeCommit })
 const advance = async (minutes: number) => { clock.t += minutes * M; await prisma.agent.updateMany({ data: { nextRunAt: new Date(clock.t - 1) } }) }
 
 beforeAll(async () => {
@@ -339,5 +339,114 @@ describe('Try HELM Basic replay', () => {
     expect(await prisma.agentProposal.count()).toBe(0)
     const again = await app.inject({ method: 'POST', url: '/v1/agents/replay', headers: { authorization: `Bearer ${t}` }, payload: { strategy: s.json().strategy ?? s.json(), mode: 'approval', monitoring: { triggerOn: 'edge' } } })
     expect(again.json()).toEqual(j)
+  })
+})
+
+
+// ---------------- Audit fixes (P0-1 / P0-2): regression tests ----------------
+async function openProposal(t: string, acct: string, over: Record<string, unknown> = {}) {
+  const id = await createActive(t, breakout(acct, over))
+  const w = mkWorker('w1'); await w.tick()
+  closeAt = i => (i >= 60 ? 61500 : 60000); await advance(1); await w.tick()
+  const p = await prisma.agentProposal.findFirstOrThrow({ where: { agentId: id } })
+  return { id, p }
+}
+const review = async (t: string, pid: string) => { const r = await app.inject({ method: 'POST', url: `/v1/agent-proposals/${pid}/review`, headers: H(t) }); expect(r.statusCode, r.body).toBe(200); return r.json().preview as { proposalId: string; confirmToken: string } }
+const confirm = (t: string, pv: { proposalId: string; confirmToken: string }) => app.inject({ method: 'POST', url: '/v1/trade/confirm', headers: H(t), payload: { proposalId: pv.proposalId, confirmToken: pv.confirmToken, idempotencyKey: randomBytes(8).toString('hex'), via: 'companion' } })
+
+describe('P0-1: one executable preview per agent opportunity', () => {
+  it('a newer review supersedes the older preview and its token: confirming the old one fails', async () => {
+    const t = await register('p01a@helm.test'); const acct = await simAccount(t)
+    const { p } = await openProposal(t, acct)
+    const pv1 = await review(t, p.id)
+    const pv2 = await review(t, p.id)
+    expect(pv1.proposalId).not.toBe(pv2.proposalId)
+    expect((await prisma.orderProposal.findUniqueOrThrow({ where: { id: pv1.proposalId } })).status).toBe('SUPERSEDED')
+    const old = await confirm(t, pv1)
+    expect(old.statusCode, old.body).toBe(409)
+    expect(old.json().error?.code ?? old.json().code).toMatch(/SUPERSEDED|ALREADY_USED/)
+    const cur = await confirm(t, pv2)
+    expect(cur.statusCode, cur.body).toBe(200)
+    expect(await prisma.order.count({ where: { proposalId: { not: null } } })).toBe(1)
+    expect((await prisma.agentProposal.findUniqueOrThrow({ where: { id: p.id } })).status).toBe('EXECUTED')
+  })
+
+  it('concurrent confirms (same preview, superseded preview, racing reviews) produce exactly one order', async () => {
+    const t = await register('p01b@helm.test'); const acct = await simAccount(t)
+    const { p } = await openProposal(t, acct)
+    // Racing reviews: only one of the resulting previews may remain executable.
+    const [ra, rb] = await Promise.all([review(t, p.id), review(t, p.id)])
+    expect(await prisma.orderProposal.count({ where: { agentProposalId: p.id, status: 'OPEN' } })).toBe(1)
+    const results = await Promise.all([confirm(t, ra), confirm(t, rb), confirm(t, ra), confirm(t, rb), confirm(t, ra)])
+    expect(results.filter(r => r.statusCode === 200)).toHaveLength(1)
+    expect(await prisma.order.count({ where: { proposalId: { not: null } } })).toBe(1)
+    expect(await prisma.tradeConfirmation.count()).toBe(1)
+  })
+
+  it('agent limits are enforced atomically at confirm (daily orders, per-order notional), not only at review', async () => {
+    const t = await register('p01c@helm.test'); const acct = await simAccount(t)
+    const { id, p } = await openProposal(t, acct)
+    const pv = await review(t, p.id)
+    const ag = await prisma.agent.findUniqueOrThrow({ where: { id } })
+    const pol = ag.policy as { limits: Record<string, unknown> }
+    await prisma.agent.update({ where: { id }, data: { policy: { ...pol, limits: { ...pol.limits, maxDailyOrders: 0 } } as never } })
+    const r1 = await confirm(t, pv)
+    expect(r1.statusCode, r1.body).toBe(429)
+    expect(r1.body).toContain('AGENT_DAILY_ORDERS')
+    // The rejected claim rolled back: the preview is still OPEN, the opportunity still REVIEWING.
+    expect((await prisma.orderProposal.findUniqueOrThrow({ where: { id: pv.proposalId } })).status).toBe('OPEN')
+    await prisma.agent.update({ where: { id }, data: { policy: { ...pol, limits: { ...pol.limits, maxOrderNotionalUsd: '50' } } as never } })
+    const r2 = await confirm(t, pv)
+    expect(r2.statusCode, r2.body).toBe(422)
+    expect(r2.body).toContain('AGENT_LIMIT')
+    // Max total exposure is re-checked on fresh account data at confirm (the SIM account already holds ~$5.4k).
+    await prisma.agent.update({ where: { id }, data: { policy: { ...pol, limits: { ...pol.limits, maxTotalExposureUsd: '5000' } } as never } })
+    const r3 = await confirm(t, pv)
+    expect(r3.statusCode, r3.body).toBe(422)
+    expect(r3.body).toMatch(/AGENT_LIMIT.*exposure/)
+    expect(await prisma.order.count({ where: { proposalId: { not: null } } })).toBe(0)
+  })
+})
+
+describe('P0-2: pause / edit racing the worker commits nothing', () => {
+  const setup = async (email: string) => {
+    const t = await register(email); const acct = await simAccount(t)
+    const id = await createActive(t, breakout(acct))
+    await mkWorker('w1').tick()
+    closeAt = i => (i >= 60 ? 61500 : 60000); await advance(1)
+    return { t, acct, id }
+  }
+  it('pause landing mid-evaluation (before the proposal commit) produces no proposal', async () => {
+    const { t, id } = await setup('p02a@helm.test')
+    const w = mkWorker('w1', 90_000, async (_a, what) => { if (what === 'proposal') expect((await app.inject({ method: 'POST', url: `/v1/agents/${id}/pause`, headers: H(t) })).statusCode).toBe(200) })
+    await w.tick()
+    expect(await prisma.agentProposal.count()).toBe(0)
+    const a = await prisma.agent.findUniqueOrThrow({ where: { id } })
+    expect(a.status).toBe('PAUSED')
+    expect(await prisma.agentDecision.count({ where: { agentId: id, kind: 'EVALUATION_DISCARDED' } })).toBe(1)
+    expect(await prisma.notificationDelivery.count({ where: { userId: a.userId, body: { contains: 'proposal is available' } } })).toBe(0)
+  })
+  it('edit landing mid-evaluation (before the trigger commit) produces no trigger or proposal', async () => {
+    const { t, acct, id } = await setup('p02b@helm.test')
+    let edited = ''
+    const w = mkWorker('w1', 90_000, async (_a, what) => { if (what === 'trigger') { const r = await app.inject({ method: 'PUT', url: `/v1/agents/${id}`, headers: H(t), payload: { policy: breakout(acct, { limits: { maxOrderNotionalUsd: '250', maxLeverage: 2, maxTotalExposureUsd: '20000' } }) } }); edited = `${r.statusCode} ${r.body.slice(0, 200)}` } })
+    await w.tick()
+    expect(edited).toMatch(/^200 /)
+    expect(await prisma.agentTrigger.count()).toBe(0)
+    expect(await prisma.agentProposal.count()).toBe(0)
+    expect((await prisma.agent.findUniqueOrThrow({ where: { id } })).currentVersion).toBe(2)
+  })
+  it('a policy-version change or a lost lease (agent still ACTIVE) also blocks the commit', async () => {
+    const { id } = await setup('p02c@helm.test')
+    const w = mkWorker('w1', 90_000, async (_a, what) => { if (what === 'proposal') await prisma.agent.update({ where: { id }, data: { currentVersion: { increment: 1 } } }) })
+    await w.tick()
+    expect(await prisma.agentProposal.count()).toBe(0)
+    const d = await prisma.agentDecision.findFirst({ where: { agentId: id, kind: "EVALUATION_DISCARDED" } }); if (!d) throw new Error(JSON.stringify((await prisma.agentDecision.findMany({ where: { agentId: id } })).map(x => [x.kind, x.message.slice(0, 120)])))
+    expect(d.message).toMatch(/policy changed/)
+    await prisma.agent.update({ where: { id }, data: { currentVersion: 1, leaseOwner: null, leaseUntil: null, nextRunAt: new Date(clock.t - 1) } })
+    await prisma.agentTrigger.deleteMany()
+    const w2 = mkWorker('w2', 90_000, async (_a, what) => { if (what === 'proposal') await prisma.agent.update({ where: { id }, data: { leaseOwner: 'someone-else' } }) })
+    await w2.tick()
+    expect(await prisma.agentProposal.count()).toBe(0)
   })
 })

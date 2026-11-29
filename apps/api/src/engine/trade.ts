@@ -14,6 +14,7 @@ import { FEE_ASSUMPTION, legsNotional, legsQty, resolveInstrument, walkBook } fr
 import { userPortfolio } from './portfolio'
 import { emitPulse } from './pulse'
 import { audit } from '../audit'
+import { accountMetrics } from '../agents/account-metrics'
 
 export const PREVIEW_TTL_MS = 45_000
 export const MAX_PRICE_MOVE_BPS = dec(50)
@@ -33,6 +34,8 @@ export interface TicketInput {
   stopOffsetPercent?: string | null
   reduceOnly?: boolean
   intentId?: string | null
+  /** Set only by the agent-review path: ties this preview to one agent opportunity (one current preview each). */
+  agentProposalId?: string | null
 }
 
 const httpErr = (status: number, code: string, message: string, extra: Record<string, unknown> = {}) => Object.assign(new Error(message), { statusCode: status, helm: { code, message, ...extra } })
@@ -220,6 +223,7 @@ export async function previewTrade(ctx: EngineCtx, userId: string, t: TicketInpu
   await ctx.prisma.orderProposal.create({ data: {
     id: proposalId, userId, accountId: la.account.id, intentId: t.intentId ?? null, request: reqJson as Prisma.InputJsonValue, preview: previewJson as Prisma.InputJsonValue, risk: toJsonSafe(risk) as Prisma.InputJsonValue,
     proposalHash: hashProposal({ reqJson, est: previewJson.estimatedPrice ?? null }), tokenHash: token ? hashToken(token) : null, status: blocked ? 'BLOCKED' : 'OPEN', expiresAt,
+    agentProposalId: t.agentProposalId ?? null,
   } })
   return {
     proposalId, confirmToken: token, expiresAt: expiresAt.toISOString(), canConfirm: !blocked,
@@ -279,12 +283,73 @@ export async function confirmTrade(ctx: EngineCtx, userId: string, c: ConfirmInp
   const p = await prisma.orderProposal.findFirst({ where: { id: c.proposalId, userId } })
   if (!p) throw httpErr(404, 'NOT_FOUND', 'Preview not found')
   if (!p.tokenHash || hashToken(c.confirmToken) !== p.tokenHash) throw httpErr(403, 'CONFIRMATION_INVALID', 'Confirmation token does not match this preview')
-  const used = await prisma.orderProposal.updateMany({ where: { id: p.id, usedAt: null, status: 'OPEN', expiresAt: { gt: new Date() } }, data: { usedAt: new Date(), status: 'CONFIRMING' } })
-  if (used.count === 0) {
-    if (p.expiresAt <= new Date()) { await prisma.orderProposal.update({ where: { id: p.id }, data: { status: 'EXPIRED' } }); throw httpErr(410, 'STALE_PROPOSAL', 'Preview expired — review a fresh preview') }
-    throw httpErr(409, 'ALREADY_USED', 'This preview was already confirmed or closed')
+  // Single atomic claim: the token's preview flips OPEN → CONFIRMING, and for agent previews the opportunity is locked,
+  // checked to still point at THIS preview, and the agent-level limits are enforced in the same transaction.
+  const gate = await claimForConfirm(prisma, userId, p)
+  if (gate) {
+    if (gate.code === 'STALE_PROPOSAL') await prisma.orderProposal.updateMany({ where: { id: p.id, status: 'OPEN' }, data: { status: 'EXPIRED' } })
+    if (gate.code === 'PREVIEW_SUPERSEDED') await prisma.orderProposal.updateMany({ where: { id: p.id, status: 'OPEN' }, data: { status: 'SUPERSEDED' } })
+    throw httpErr(gate.http, gate.code, gate.message)
   }
-  const fail = async (status: string, code: string, msg: string, extra: Record<string, unknown> = {}, http = 409) => { await prisma.orderProposal.update({ where: { id: p.id }, data: { status } }); throw httpErr(http, code, msg, extra) }
+  const releaseAgent = async () => { if (p.agentProposalId) await prisma.agentProposal.updateMany({ where: { id: p.agentProposalId, status: 'EXECUTING', orderProposalId: p.id }, data: { status: 'OPEN', orderProposalId: null, respondedAt: null } }) }
+  const fail = async (status: string, code: string, msg: string, extra: Record<string, unknown> = {}, http = 409) => { await prisma.orderProposal.update({ where: { id: p.id }, data: { status } }); await releaseAgent(); throw httpErr(http, code, msg, extra) }
+  try { return await confirmClaimed(ctx, userId, c, p, fail) }
+  catch (e) {
+    // Nothing reached the exchange (no Order row for this preview) → the agent opportunity becomes reviewable again.
+    if (p.agentProposalId && !(await prisma.order.findFirst({ where: { proposalId: p.id }, select: { id: true } }))) await releaseAgent()
+    throw e
+  }
+}
+
+type ClaimErr = { http: number; code: string; message: string }
+const AGENT_INFLIGHT_MS = 10 * 60_000
+/**
+ * Atomic confirmation claim (one DB transaction, row locks on the agent opportunity and the agent):
+ *  - generic previews: OPEN + unused + unexpired → CONFIRMING;
+ *  - agent previews additionally: the opportunity must still reference THIS preview (a newer review supersedes older
+ *    previews and their tokens), be REVIEWING and unexpired, no other order of the same agent may be in flight, and the
+ *    agent's daily-order / per-order notional / leverage limits must hold. The opportunity moves to EXECUTING.
+ * Concurrent confirms serialize on the locks: exactly one wins.
+ */
+export async function claimForConfirm(prisma: PrismaClient, userId: string, p: { id: string; agentProposalId: string | null; request: unknown; preview: unknown; expiresAt: Date }): Promise<ClaimErr | null> {
+  const NOT_CLAIMED = 'HELM_NOT_CLAIMED'
+  try {
+    return await prisma.$transaction(async tx => {
+      const now = new Date()
+      if (p.agentProposalId) {
+        const [ap] = await tx.$queryRaw<Array<{ id: string; agentId: string; status: string; orderProposalId: string | null; expiresAt: Date }>>`SELECT id, "agentId", status, "orderProposalId", "expiresAt" FROM "AgentProposal" WHERE id = ${p.agentProposalId} AND "userId" = ${userId} FOR UPDATE`
+        if (!ap || ap.orderProposalId !== p.id) return { http: 409, code: 'PREVIEW_SUPERSEDED', message: 'A newer preview replaced this one for the same agent opportunity. Confirm the latest preview.' }
+        if (ap.status !== 'REVIEWING') return { http: 409, code: 'PROPOSAL_CLOSED', message: `This agent opportunity is ${ap.status}` }
+        if (ap.expiresAt <= now) return { http: 410, code: 'PROPOSAL_EXPIRED', message: 'This agent opportunity expired. HELM will not execute stale proposals.' }
+        const [ag] = await tx.$queryRaw<Array<{ id: string; policy: unknown }>>`SELECT id, policy FROM "Agent" WHERE id = ${ap.agentId} FOR UPDATE`
+        const lim = ((ag?.policy ?? {}) as { limits?: { maxDailyOrders?: number; maxOrderNotionalUsd?: string; maxLeverage?: number } }).limits ?? {}
+        const inflight = await tx.agentProposal.count({ where: { agentId: ap.agentId, status: 'EXECUTING', id: { not: ap.id }, respondedAt: { gt: new Date(now.getTime() - AGENT_INFLIGHT_MS) } } })
+        if (inflight) return { http: 409, code: 'AGENT_ORDER_IN_FLIGHT', message: 'Another order from this agent is being executed. Try again in a moment.' }
+        const dayStart = new Date(now); dayStart.setUTCHours(0, 0, 0, 0)
+        const today = await tx.agentProposal.count({ where: { agentId: ap.agentId, OR: [{ status: 'EXECUTED', respondedAt: { gte: dayStart } }, { status: 'EXECUTING' }] } })
+        if (lim.maxDailyOrders !== undefined && today >= lim.maxDailyOrders) return { http: 429, code: 'AGENT_DAILY_ORDERS', message: `This agent reached its limit of ${lim.maxDailyOrders} authorised orders today` }
+        const rq = (p.request ?? {}) as { reduceOnly?: boolean; leverage?: string | null }
+        const est = Number(((p.preview ?? {}) as { estimatedNotional?: string | null }).estimatedNotional ?? NaN)
+        if (!rq.reduceOnly && lim.maxOrderNotionalUsd && Number.isFinite(est) && est > Number(lim.maxOrderNotionalUsd) * 1.02) return { http: 422, code: 'AGENT_LIMIT', message: `Order notional $${est.toFixed(2)} is above this agent's per-order limit $${lim.maxOrderNotionalUsd}` }
+        if (lim.maxLeverage && rq.leverage && Number(rq.leverage) > lim.maxLeverage) return { http: 422, code: 'AGENT_LIMIT', message: `Leverage ${rq.leverage}x is above this agent's limit ${lim.maxLeverage}x` }
+        await tx.agentProposal.update({ where: { id: ap.id }, data: { status: 'EXECUTING', respondedAt: now } })
+      }
+      const used = await tx.orderProposal.updateMany({ where: { id: p.id, usedAt: null, status: 'OPEN', expiresAt: { gt: now } }, data: { usedAt: now, status: 'CONFIRMING' } })
+      if (used.count === 0) throw new Error(NOT_CLAIMED) // rolls back the agent lock/update too
+      return null
+    })
+  } catch (e) {
+    if ((e as Error).message !== NOT_CLAIMED) throw e
+    if (p.expiresAt <= new Date()) return { http: 410, code: 'STALE_PROPOSAL', message: 'Preview expired — review a fresh preview' }
+    const cur = await prisma.orderProposal.findUnique({ where: { id: p.id }, select: { status: true } })
+    if (cur?.status === 'SUPERSEDED') return { http: 409, code: 'PREVIEW_SUPERSEDED', message: 'A newer preview replaced this one. Confirm the latest preview.' }
+    return { http: 409, code: 'ALREADY_USED', message: 'This preview was already confirmed or closed' }
+  }
+}
+
+type Fail = (status: string, code: string, msg: string, extra?: Record<string, unknown>, http?: number) => Promise<never>
+async function confirmClaimed(ctx: EngineCtx, userId: string, c: ConfirmInput, p: NonNullable<Awaited<ReturnType<PrismaClient['orderProposal']['findFirst']>>>, fail: Fail) {
+  const { prisma } = ctx
 
   // Recheck connection + market + risk with fresh data (never trust the preview blindly).
   const la = await loadAccount(prisma, ctx.key, ctx.adapters, userId, p.accountId)
@@ -306,6 +371,17 @@ export async function confirmTrade(ctx: EngineCtx, userId: string, c: ConfirmInp
   const { policy, version } = await policyFor(prisma, userId)
   const risk: RiskAssessment = assess(policy, { request, preview: { ...fresh, id: p.id }, portfolio, reducesRisk: !!request.reduceOnly }, version)
   if (risk.verdict === 'BLOCK') await fail('BLOCKED', 'RISK_POLICY_VIOLATION', 'Blocked by HELM Shield on recheck', { risk: toJsonSafe(risk) }, 422)
+  if (p.agentProposalId && !request.reduceOnly) {
+    // Agent max-exposure limit on fresh account data. Same-agent confirms are serialized by the EXECUTING claim above.
+    const ap = await prisma.agentProposal.findUnique({ where: { id: p.agentProposalId }, include: { agent: { select: { policy: true } } } })
+    const maxExp = Number(((ap?.agent.policy ?? {}) as { limits?: { maxTotalExposureUsd?: string } }).limits?.maxTotalExposureUsd ?? NaN)
+    if (Number.isFinite(maxExp)) {
+      const m = await accountMetrics(la, null, null).catch(() => null)
+      const exp = (m?.portfolio.gross_exposure_usd ?? 0) + Number(fresh.estimatedNotional?.toFixed() ?? 0)
+      if (!m) await fail('FAILED', 'AGENT_LIMIT', 'Could not read the account to check this agent\'s exposure limit')
+      else if (exp > maxExp) await fail('BLOCKED', 'AGENT_LIMIT', `Account exposure would be $${exp.toFixed(2)}, above this agent's limit $${maxExp}`, {}, 422)
+    }
+  }
 
   const recovery = pv.recovery as RecoveryInfo | undefined
   if (recovery) {
@@ -340,7 +416,7 @@ export async function confirmTrade(ctx: EngineCtx, userId: string, c: ConfirmInp
   s = await transition(prisma, order.id, s, 'VALIDATED', 'system', `risk ${risk.verdict} (policy v${version})`)
   s = await transition(prisma, order.id, s, 'AWAITING_CONFIRMATION', 'system')
   s = await transition(prisma, order.id, s, 'CONFIRMED', 'user', `confirmed via ${c.via}`)
-  await prisma.tradeConfirmation.create({ data: { orderId: order.id, proposalId: p.id, tokenHash: p.tokenHash, confirmedVia: c.via, expiresAt: p.expiresAt, usedAt: new Date() } })
+  await prisma.tradeConfirmation.create({ data: { orderId: order.id, proposalId: p.id, tokenHash: p.tokenHash!, confirmedVia: c.via, expiresAt: p.expiresAt, usedAt: new Date() } })
   await prisma.idempotencyKey.update({ where: { key: c.idempotencyKey }, data: { orderId: order.id } })
   await prisma.orderProposal.update({ where: { id: p.id }, data: { status: 'USED' } })
 
@@ -494,7 +570,7 @@ async function protect(ctx: EngineCtx, userId: string, la: LoadedAccount, inst: 
 
 // ---------- PROTECT AN EXISTING POSITION (Trade-to-Protect recovery) ----------
 export interface RecoveryInfo { positionQty: string; positionSide: 'LONG' | 'SHORT'; entryPrice: string | null; markPrice: string | null; referencePrice: string; stopOffsetPercent: string | null }
-export interface ProtectInput { accountId: string; instrumentId: string; stopOffsetPercent?: string | null; stopPrice?: string | null }
+export interface ProtectInput { accountId: string; instrumentId: string; stopOffsetPercent?: string | null; stopPrice?: string | null; agentProposalId?: string | null }
 
 /**
  * Preview a reduce-only STOP_MARKET for a perp position that has no venue-listed protective order.
@@ -547,6 +623,7 @@ export async function previewProtectExisting(ctx: EngineCtx, userId: string, t: 
   await ctx.prisma.orderProposal.create({ data: {
     id: proposalId, userId, accountId: la.account.id, request: reqJson as Prisma.InputJsonValue, preview: previewJson as Prisma.InputJsonValue, risk: toJsonSafe(risk) as Prisma.InputJsonValue,
     proposalHash: hashProposal({ reqJson, est: stopPrice.toFixed() }), tokenHash: token ? hashToken(token) : null, status: blocked ? 'BLOCKED' : 'OPEN', expiresAt,
+    agentProposalId: t.agentProposalId ?? null,
   } })
   return {
     proposalId, confirmToken: token, expiresAt: expiresAt.toISOString(), canConfirm: !blocked, kind: 'protect_existing' as const,

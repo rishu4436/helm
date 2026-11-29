@@ -330,7 +330,10 @@ model OrderProposal {
   status       String      @default("OPEN")
   createdAt    DateTime    @default(now())
   expiresAt    DateTime
+  /// Set when this preview was built by reviewing an agent opportunity: only the CURRENT preview of that opportunity is confirmable.
+  agentProposalId String?
   @@index([userId, createdAt])
+  @@index([agentProposalId])
 }
 
 model TradeConfirmation {
@@ -779,6 +782,15 @@ model AiProviderConfig {
   dailyRequestLimit Int       @default(200)
   dailyTokenLimit   Int       @default(200000)
   maxTokensPerReply Int       @default(600)
+  /// Origin (scheme://host:port) the sealed key is bound to (also part of the AES-GCM AAD). Changing the endpoint clears the key.
+  keyOrigin         String?
+  /// May this provider receive private portfolio/account context (tools + history)? Off = market questions only.
+  portfolioAccess   Boolean   @default(true)
+  /// Explicit opt-in fallback position (null = never used as an automatic fallback).
+  fallbackOrder     Int?
+  /// Capability probe results: { basic, tools, json } and level FULL | LIMITED | BASIC_ONLY | UNTESTED.
+  capabilities      Json?
+  capabilityLevel   String    @default("UNTESTED")
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
   revokedAt         DateTime?
@@ -830,6 +842,8 @@ model AiUsage {
   inputTokens  Int              @default(0)
   outputTokens Int              @default(0)
   failures     Int              @default(0)
+  /// Tokens reserved by in-flight requests (hard budget: reserve before each provider call, reconcile after).
+  reservedTokens Int            @default(0)
 
   @@unique([userId, configId, day])
 }

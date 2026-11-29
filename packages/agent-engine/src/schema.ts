@@ -97,7 +97,7 @@ export const AgentPolicySchema = z.object({
   limits: z.object({
     maxOrderNotionalUsd: usd.default('200'),
     maxLeverage: z.number().min(1).max(20).default(2),
-    maxTotalExposureUsd: usd.default('1000'),
+    maxTotalExposureUsd: usd.default('10000'),
     maxDailyProposals: z.number().int().min(1).max(50).default(5),
     maxDailyOrders: z.number().int().min(0).max(50).default(3),
   }).default({}),
