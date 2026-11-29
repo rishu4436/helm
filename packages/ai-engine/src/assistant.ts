@@ -1,0 +1,96 @@
+/**
+ * HELM Intelligence assistant loop: the model may READ through scoped tools and PREPARE previews / agent drafts.
+ * There is deliberately no tool that confirms an order, activates an agent, changes limits or moves funds:
+ * those always require the user's own tap on a fresh preview / approval card in the HELM UI.
+ */
+import { buildFromTemplate, templateById } from '@helm/agent-engine'
+import type { AgentSpec } from './intents'
+import { AiError, type ChatMessage, type ChatRequest, type ChatResult, type ToolCall, type ToolDef } from './providers'
+
+export const SYSTEM_PROMPT = `You are HELM Intelligence, the assistant inside HELM — a trading cockpit for DEMO, paper and simulated crypto accounts.
+Rules you must follow:
+- You can read the user's HELM data only through the provided tools. Never invent balances, prices or positions; call a tool.
+- You can PREPARE a trade preview or an agent DRAFT with tools. You cannot place, confirm or execute orders, activate agents, change risk limits, move or withdraw funds. The user confirms everything in HELM.
+- Never ask for passwords, 2FA codes, recovery phrases, private keys or withdrawal permissions. Real-money trading is disabled.
+- If a request is ambiguous (missing asset, size, side or account), ask one short clarifying question.
+- Keep answers short (max 4 sentences), plain language, and say clearly when something is simulated or a demo.
+- Agents never auto-execute: they monitor and prepare opportunities that the user reviews.`
+
+const obj = (properties: Record<string, unknown>, required: string[] = []) => ({ type: 'object', properties, required, additionalProperties: false })
+export const TOOL_DEFS: ToolDef[] = [
+  { name: 'get_portfolio', description: 'Portfolio summary across the user\'s connected demo/simulated accounts: net value, PnL, exposure, accounts.', parameters: obj({}) },
+  { name: 'get_positions', description: 'Open positions and protective stops.', parameters: obj({ account: { type: 'string', description: 'optional account name filter' } }) },
+  { name: 'get_price', description: 'Latest public market price for an asset (USDT).', parameters: obj({ asset: { type: 'string', description: 'e.g. BTC' } }, ['asset']) },
+  { name: 'get_risk', description: 'Shield risk summary: unprotected positions, largest exposure, liquidation distances.', parameters: obj({}) },
+  { name: 'list_agents', description: 'The user\'s HELM agents with status and last evaluation.', parameters: obj({}) },
+  { name: 'explain_agent', description: 'Why an agent did or did not trigger (latest evaluation trace).', parameters: obj({ agent: { type: 'string', description: 'agent name or id' } }, ['agent']) },
+  { name: 'prepare_trade', description: 'PREPARE (not place) a market order preview the user must confirm in HELM.', parameters: obj({ side: { type: 'string', enum: ['BUY', 'SELL'] }, asset: { type: 'string' }, notional_usd: { type: 'number' }, product: { type: 'string', enum: ['spot', 'perp'] }, leverage: { type: 'number' }, stop_pct: { type: 'number' }, account: { type: 'string' } }, ['side', 'asset', 'notional_usd']) },
+  { name: 'prepare_protection', description: 'PREPARE a reduce-only protective stop preview for an open position (user confirms).', parameters: obj({ asset: { type: 'string' }, stop_pct: { type: 'number' } }, ['stop_pct']) },
+  { name: 'draft_agent', description: 'Create a DRAFT HELM agent from a template for the user to review and approve (never activates it). Templates: price_threshold{level,direction(1 above/-1 below)}, pct_move{pct,period}, volume_spike{mult,period}, ma_crossover{fast,slow}, ema_crossover{fast,slow}, rsi_threshold{period,level}, rsi_cross{period,level}, macd_crossover{}, bollinger_reversion{period,k}, trend_following{}, mean_reversion{}, missing_stop{stopPct}, excess_leverage{max}, drawdown{pct}, concentration{pct}, liquidation_proximity{pct}, stable_allocation{pct}, equity_change{level}.', parameters: obj({ name: { type: 'string' }, category: { type: 'string', enum: ['sentinel', 'strategy', 'guardian', 'portfolio'] }, templateId: { type: 'string' }, params: { type: 'object' }, asset: { type: 'string' }, product: { type: 'string', enum: ['spot', 'perp'] }, timeframe: { type: 'string', enum: ['1m', '5m', '15m', '1h', '4h', '1d'] }, mode: { type: 'string', enum: ['monitor', 'advisory', 'approval', 'simulation'] }, side: { type: 'string', enum: ['BUY', 'SELL'] }, notionalUsd: { type: 'number' }, stopLossPct: { type: 'number' } }, ['category', 'templateId']) },
+  { name: 'pause_agent', description: 'Pause one agent by name, or "all". Pausing only stops monitoring; existing exchange orders and stops are unchanged.', parameters: obj({ agent: { type: 'string' } }, ['agent']) },
+]
+/** Names that must never exist as tools (asserted in tests). */
+export const FORBIDDEN_TOOLS = ['confirm_trade', 'execute_order', 'place_order', 'activate_agent', 'withdraw', 'transfer', 'set_limits', 'enable_live_trading']
+
+export interface Card { kind: 'preview' | 'agent_draft' | 'agent_paused' | 'clarify' | 'info'; data: Record<string, unknown> }
+export interface ToolOutcome { result: unknown; card?: Card }
+export type ToolExec = (name: string, args: Record<string, unknown>) => Promise<ToolOutcome>
+export type ChatFn = (req: ChatRequest) => Promise<ChatResult>
+
+export interface TurnResult { text: string; cards: Card[]; toolCalls: Array<{ name: string; ok: boolean }>; usage: { inputTokens: number; outputTokens: number; calls: number } }
+
+export async function runAssistant(o: { chat: ChatFn; model: string; history: ChatMessage[]; user: string; exec: ToolExec; tools?: ToolDef[]; maxSteps?: number; maxTokens?: number }): Promise<TurnResult> {
+  const tools = o.tools ?? TOOL_DEFS
+  const allowed = new Set(tools.map(t => t.name))
+  const messages: ChatMessage[] = [{ role: 'system', content: SYSTEM_PROMPT }, ...o.history.slice(-12), { role: 'user', content: o.user.slice(0, 2000) }]
+  const cards: Card[] = []
+  const calls: TurnResult['toolCalls'] = []
+  const usage = { inputTokens: 0, outputTokens: 0, calls: 0 }
+  for (let step = 0; step < (o.maxSteps ?? 4); step++) {
+    const r = await o.chat({ model: o.model, messages, tools, maxTokens: o.maxTokens ?? 600 })
+    usage.calls++; usage.inputTokens += r.usage.inputTokens; usage.outputTokens += r.usage.outputTokens
+    if (!r.toolCalls.length) return { text: r.text.trim() || 'Done.', cards, toolCalls: calls, usage }
+    messages.push({ role: 'assistant', content: r.text, toolCalls: r.toolCalls })
+    for (const tc of r.toolCalls.slice(0, 4)) {
+      let content: string
+      if (!allowed.has(tc.name)) { content = JSON.stringify({ error: `Tool ${tc.name} is not available. HELM cannot execute orders or change settings from chat.` }); calls.push({ name: tc.name, ok: false }) }
+      else {
+        try { const out = await o.exec(tc.name, tc.arguments); if (out.card) cards.push(out.card); content = JSON.stringify(out.result).slice(0, 6000); calls.push({ name: tc.name, ok: true }) }
+        catch (e) { content = JSON.stringify({ error: (e as Error).message.slice(0, 300) }); calls.push({ name: tc.name, ok: false }) }
+      }
+      messages.push({ role: 'tool', toolCallId: tc.id, name: tc.name, content })
+    }
+  }
+  return { text: cards.length ? 'I prepared this for your review.' : 'I could not finish that request within the step limit.', cards, toolCalls: calls, usage }
+}
+
+/** JSON-mode intent parse (used for voice / G2 where a single structured action is needed). */
+export const INTENT_PROMPT = `Convert the user's request into ONE JSON object matching this TypeScript type, nothing else:
+{type:"QUERY_PORTFOLIO"}|{type:"QUERY_POSITIONS",accountHint?:string}|{type:"QUERY_PRICE",asset:string}|{type:"QUERY_RISK"}|{type:"QUERY_AGENTS"}|{type:"QUERY_ACTIVITY"}|
+{type:"PREPARE_TRADE",side:"BUY"|"SELL",asset:string,notionalUsd?:number,quantity?:number,product?:"spot"|"perp",leverage?:number,stopPct?:number,accountHint?:string}|
+{type:"PREPARE_PROTECT",asset?:string,stopPct:number}|{type:"CREATE_AGENT",spec:{name?:string,category:"sentinel"|"strategy"|"guardian"|"portfolio",templateId:string,params:object,asset:string|null,product:"spot"|"perp",timeframe:"1m"|"5m"|"15m"|"1h"|"4h"|"1d",mode:"monitor"|"advisory"|"approval"|"simulation",side?:"BUY"|"SELL",notionalUsd?:number}}|
+{type:"PAUSE_AGENT",agent:string}|{type:"RESUME_AGENT",agent:string}|{type:"EXPLAIN_AGENT",agent:string}|{type:"CLARIFY",question:string,options:string[]}|{type:"ANSWER",text:string}|{type:"UNKNOWN",reason:string}
+Templates for agents: price_threshold{level,direction:1|-1}, pct_move{pct,period}, rsi_threshold{period,level}, ema_crossover{fast,slow}, ma_crossover{fast,slow}, macd_crossover{}, missing_stop{stopPct}, drawdown{pct}, liquidation_proximity{pct}.
+Never invent missing sizes or accounts: use CLARIFY. Assets are tickers like BTC, ETH, SOL.`
+
+export async function llmIntent(chatFn: ChatFn, model: string, text: string): Promise<{ raw: string; usage: ChatResult['usage'] }> {
+  const r = await chatFn({ model, json: true, maxTokens: 300, messages: [{ role: 'system', content: INTENT_PROMPT }, { role: 'user', content: text.slice(0, 500) }] })
+  return { raw: r.text, usage: r.usage }
+}
+
+/** Agent spec → the same AgentPolicy input the Agent Studio wizard produces (validated server-side by validatePolicy). */
+export function specToPolicy(spec: AgentSpec, accountId: string): Record<string, unknown> {
+  const strategy = buildFromTemplate(spec.templateId, { ...spec.params, timeframe: spec.timeframe })
+  const canAct = spec.mode === 'approval' || spec.mode === 'simulation'
+  const kind = spec.templateId === 'missing_stop' ? 'protect' : ['take_profit_monitor', 'stop_loss_monitor'].includes(spec.templateId) ? 'close' : 'entry'
+  return {
+    category: spec.category, objective: ({ sentinel: 'market_monitoring', strategy: 'trading_strategy', guardian: 'portfolio_protection', portfolio: 'portfolio_monitoring' } as Record<string, string>)[spec.category],
+    accountId, instrument: spec.asset ? { asset: spec.asset, product: spec.product } : null,
+    strategy: { ...strategy, timeframe: spec.timeframe }, mode: spec.mode,
+    action: canAct ? { kind, side: spec.side ?? 'BUY', sizing: kind === 'close' ? { type: 'fraction_position', value: 1 } : { type: 'notional', value: String(spec.notionalUsd ?? 50) }, leverage: 1, stopLossPct: spec.stopLossPct ?? (kind === 'protect' ? Number(spec.params.stopPct ?? 3) : null) } : null,
+    monitoring: { intervalSec: 60, triggerOn: templateById(spec.templateId)?.triggerOn ?? 'edge' },
+  }
+}
+
+export { AiError }
+export const toolCallSummary = (t: ToolCall) => `${t.name}(${Object.keys(t.arguments).join(',')})`

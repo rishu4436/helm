@@ -68,6 +68,9 @@ importers:
       '@helm/agent-engine':
         specifier: workspace:*
         version: link:../../packages/agent-engine
+      '@helm/ai-engine':
+        specifier: workspace:*
+        version: link:../../packages/ai-engine
       '@helm/connectors':
         specifier: workspace:*
         version: link:../../packages/connectors
@@ -170,6 +173,15 @@ importers:
 
   packages/agent-engine:
     dependencies:
+      zod:
+        specifier: ^3.24.0
+        version: 3.25.76
+
+  packages/ai-engine:
+    dependencies:
+      '@helm/agent-engine':
+        specifier: workspace:*
+        version: link:../agent-engine
       zod:
         specifier: ^3.24.0
         version: 3.25.76

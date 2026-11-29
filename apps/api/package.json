@@ -26,7 +26,8 @@
     "@helm/risk-engine": "workspace:*",
     "@helm/voice-engine": "workspace:*",
     "@helm/pulse": "workspace:*",
-    "@helm/agent-engine": "workspace:*"
+    "@helm/agent-engine": "workspace:*",
+    "@helm/ai-engine": "workspace:*"
   },
   "devDependencies": {
     "prisma": "^6.19.0",
