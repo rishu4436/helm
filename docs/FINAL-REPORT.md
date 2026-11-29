@@ -70,3 +70,18 @@ $0 so far (Vercel hobby preview, Render free, Neon free). Operator AI cost $0 by
 - During this run, a debugging command printed the **local dev** `HELM_DEMO_PASSWORD` and part of the **local** `HELM_CREDENTIAL_KEY` into tool output (local machine only; never committed or deployed). Recommend rotating the local demo password. The local credential key was not rotated because that would invalidate locally sealed Demo exchange credentials.
 - Secret scan of the branch diff: only obvious test fixtures (`sk-test-…`); current preview DB passwords do not appear in git history.
 - Four local one-off operator scripts were accidentally committed in `4fe5ba4` and untracked again in `62fdd13` (they remain in branch history; they contain no secrets).
+
+## Source-audit fixes (2026-11-29, IST)
+| Finding | Status | How | Regression tests |
+|---|---|---|---|
+| P0-1 preview concurrency | FIXED+TESTED | One executable preview per opportunity; review atomically supersedes older previews/tokens; confirm locks proposal+agent rows, requires the current preview, re-checks daily orders (incl. in-flight), notional, leverage, total exposure | agents.test.ts P0-1 ×3; preview adversarial: old preview 409 PREVIEW_SUPERSEDED, 8 concurrent confirms → 1 order |
+| P0-2 pause/edit vs worker | FIXED+TESTED | Guarded commit: `SELECT … FOR UPDATE` on Agent; requires ACTIVE + lease owner + evaluated version | agents.test.ts P0-2 ×3; preview adversarial: no proposals after pause, none for stale version |
+| P0-3 custom endpoint | FIXED+TESTED | `pinnedFetch` (validated lookup at connect, IPv6/metadata blocks, no redirects, 2 MiB cap, ≤90 s), origin-bound key AAD, key wiped on URL change | ssrf.test.ts ×8, ai.test.ts P0-3; preview: 8 bad endpoints + rbndr.us rebinding blocked, NEEDS_KEY on URL change |
+| P1-1 fallback consent | FIXED+TESTED | Explicit opt-in fallback list; portfolioAccess per connection; Settings UI | ai.test.ts P1-1 |
+| P1-2 hard budget | FIXED+TESTED | Conditional-UPDATE reservation before every provider request, reconcile after | ai.test.ts P1-2 ×2; preview: 10 concurrent chats, limit 2 → 2 requests |
+| P1-3 LLM pausing | FIXED+TESTED | `propose_agent_change` card only; user confirms (Guardian extra confirm) in companion + G2 | ai.test.ts, glasses controller test, e2e (local, preview, prod) |
+| P1-4 capability probes | FIXED+TESTED | reply + tool + JSON-intent probes → FULL/LIMITED/UNAVAILABLE; non-FULL answer-only, actions via deterministic parser | ai.test.ts P1-4 ×2; live Ollama qwen2.5:1.5b = FULL |
+
+Deploys: preview Render dep-dc601n4ipgvc73bbipt0 (live 16:10 IST), Vercel preview dpl_5C5AokWZbZPNgrdGMvK1GjWSJM6d; production Neon migration
+20261129103000_agents_audit_fixes applied 16:48 IST; Render helm-api dep-dc60k8l6e07s73cdjg7g (live 16:49 IST), Vercel production
+dpl_Ha9avVcgXguAtvicBAZ4xA59WMhH (main 2e13975). Prod smoke 13/13, hosted Playwright 9/9. Rollback targets: Vercel dpl_DqpzBxFd3r4tFZdupzpeBLwaUMhe, Render dep-dc5ukb4o3iic73djd5jg.

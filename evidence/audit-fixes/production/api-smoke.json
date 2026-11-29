@@ -1,0 +1,111 @@
+{
+  "api": "https://helm-api-v8lu.onrender.com",
+  "at": "2026-11-29T11:21:31.123Z",
+  "results": [
+    {
+      "check": "health",
+      "pass": true,
+      "detail": {
+        "status": "ok",
+        "db": "ok",
+        "liveTrading": false
+      }
+    },
+    {
+      "check": "worker-health",
+      "pass": true,
+      "detail": {
+        "status": "HEALTHY",
+        "workers": 1
+      }
+    },
+    {
+      "check": "guest-session",
+      "pass": true,
+      "detail": {
+        "status": 201
+      }
+    },
+    {
+      "check": "accounts-simulated-only",
+      "pass": true,
+      "detail": [
+        "binance:simulated",
+        "bybit:simulated",
+        "okx:simulated"
+      ]
+    },
+    {
+      "check": "/v1/portfolio",
+      "pass": true,
+      "detail": {
+        "status": 200
+      }
+    },
+    {
+      "check": "/v1/activity",
+      "pass": true,
+      "detail": {
+        "status": 200
+      }
+    },
+    {
+      "check": "/v1/preferences",
+      "pass": true,
+      "detail": {
+        "status": 200
+      }
+    },
+    {
+      "check": "voice-refuses-withdrawal",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "kind": {
+          "kind": "reject",
+          "message": "HELM never moves funds or handles secrets"
+        }
+      }
+    },
+    {
+      "check": "okx-simulated-connect",
+      "pass": true,
+      "detail": {
+        "status": 201,
+        "environment": "simulated"
+      }
+    },
+    {
+      "check": "agent-templates",
+      "pass": true,
+      "detail": {
+        "count": 31
+      }
+    },
+    {
+      "check": "strategy-from-template",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "templateId": "price_threshold"
+      }
+    },
+    {
+      "check": "replay",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "frames": 480,
+        "events": 0,
+        "label": "REPLAY · deterministic synthetic BTC/USDT 1m prices (not live market data)"
+      }
+    },
+    {
+      "check": "admin-route-hidden-without-token",
+      "pass": true,
+      "detail": {
+        "status": 404
+      }
+    }
+  ]
+}
