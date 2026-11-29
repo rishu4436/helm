@@ -77,8 +77,8 @@ function cardScreen(o: { key: string; title: string; context: string; body: stri
 }
 
 // ---------- HOME (Glance) ----------
-export type HomeId = 'alert' | 'positions' | 'portfolio' | 'holdings' | 'markets' | 'trade' | 'activity' | 'deck' | 'voice' | 'more' | 'practice' | 'connect-help' | 'accounts'
-export function homeItems(g: Glance, c: ViewCtx, extra: { watchTop?: WatchItem | null; activityNow?: number } = {}): MenuItem<HomeId>[] {
+export type HomeId = 'agents' | 'alert' | 'positions' | 'portfolio' | 'holdings' | 'markets' | 'trade' | 'activity' | 'deck' | 'voice' | 'more' | 'practice' | 'connect-help' | 'accounts'
+export function homeItems(g: Glance, c: ViewCtx, extra: { watchTop?: WatchItem | null; activityNow?: number; agents?: { active: number; review: number } | null } = {}): MenuItem<HomeId>[] {
   const usd = usdOf(c)
   const out: MenuItem<HomeId>[] = []
   const alert = g.topAlert
@@ -95,12 +95,15 @@ export function homeItems(g: Glance, c: ViewCtx, extra: { watchTop?: WatchItem |
     case 'spot': out.push({ id: 'holdings', label: 'Holdings · what you hold, where' }); break
   }
   if (alert && g.mode !== 'risk') out.push({ id: 'alert', label: `Alert: ${alert.title}`, ref: alert.id })
+  // An agent opportunity waiting for review is surfaced right under the contextual rows (opening it authorises nothing).
+  if (extra.agents?.review) out.push({ id: 'agents', label: `Agents · ${extra.agents.review} to review` })
   // Actions before reference: Markets and Trade sit right under the contextual rows (fewest swipes to act);
   // the portfolio value is already in the glance header, so its breakdown row comes after them.
   out.push({ id: 'markets', label: extra.watchTop?.price ? `Markets · ${extra.watchTop.asset} ${fmtPrice(Number(extra.watchTop.price))}` : 'Markets' })
   out.push({ id: 'trade', label: 'Trade' })
   if (g.mode !== 'empty') out.push({ id: 'portfolio', label: g.primary ? `Portfolio · ${usd(g.primary.valueUsd)}` : 'Portfolio' })
   out.push({ id: 'activity', label: `${term('pulse', c.mode)}${extra.activityNow ? ` · ${extra.activityNow} now` : ''}` })
+  if (extra.agents && !extra.agents.review) out.push({ id: 'agents', label: `Agents · ${extra.agents.active} active` })
   out.push({ id: 'deck', label: 'Quick Deck' }, { id: 'voice', label: 'Voice command' }, { id: 'more', label: 'More: risk, accounts, settings, help' })
   // De-duplicate destinations (e.g. the contextual first row may already be Portfolio).
   const seen = new Set<string>()
@@ -497,4 +500,39 @@ export function compassScreen(cp: { largestDirectional?: { asset: string; direct
   const rose = (cp.rose ?? []).slice(0, 4).map(r => `${r.asset} ${Math.round(Number(r.sharePct))}%${r.direction === 'SHORT' ? '↓' : r.direction === 'LONG' ? '↑' : ''}`).join(' ')
   const body = `Largest: ${ld}\nTop account: ${le}\nNo stop: ${cp.unprotected.length} · near ${term('liq', c.mode)}: ${cp.nearRisk.length}\nMargin warnings: ${cp.marginWarnings.length}\n${rose || 'No exposure'}`
   return cardScreen({ key: 'compass', title: term('compass', c.mode).toUpperCase(), context: usd(net, 0), body, hint: 'tap or double-tap: back' })
+}
+
+// ---------- HELM AGENTS (server-side agents; the glasses only show and act on them) ----------
+export interface AgentSummaryLite {
+  active: number; paused: number; monitoring: string; workerAgeSec: number | null; awaitingReview: number
+  proposals: Array<{ id: string; agentName: string; status: string; side: string | null; notionalUsd: string | null; instrumentId: string | null; account: string; expiresAt: string }>
+  agents: Array<{ id: string; name: string; status: string; runState: string; lastOutcome: string | null }>
+}
+const RUN_SHORT: Record<string, string> = { WAITING: 'watching', EVALUATING: 'checking', TRIGGERED: 'triggered', AWAITING_APPROVAL: 'review', BLOCKED_BY_RISK: 'blocked', STALE_DATA: 'stale data', IDLE: 'idle' }
+const propLabel = (p: AgentSummaryLite['proposals'][number], c: ViewCtx) => `${p.status === 'BLOCKED' ? 'Blocked' : 'Review'}: ${p.side ?? ''} ${p.instrumentId ? sym(p.instrumentId).base : ''} ${usdOf(c)(p.notionalUsd, 0)} · ${p.agentName}`
+export function agentsItems(s: AgentSummaryLite, c: ViewCtx): MenuItem[] {
+  const out: MenuItem[] = s.proposals.slice(0, 4).map(p => ({ id: 'proposal', ref: p.id, label: propLabel(p, c) }))
+  for (const a of s.agents.slice(0, 8)) out.push({ id: 'agent', ref: a.id, label: `${a.status === 'ACTIVE' ? '●' : '○'} ${a.name} · ${a.status === 'ACTIVE' ? RUN_SHORT[a.runState] ?? a.runState.toLowerCase() : a.status.toLowerCase()}` })
+  if (s.active) out.push({ id: 'pause-all', label: 'Pause all agents' })
+  out.push({ id: 'back', label: 'Back' })
+  return out
+}
+export function agentsScreen(s: AgentSummaryLite, items: MenuItem[], c: ViewCtx): ScreenSpec {
+  const mon = s.monitoring === 'HEALTHY' ? `Monitoring 24/7 on HELM server${s.workerAgeSec !== null ? ` · ${s.workerAgeSec}s` : ''}` : s.monitoring === 'KILL_SWITCH' ? 'Monitoring suspended (kill switch)' : 'Worker offline: agents not checking'
+  return menuScreen('agents', 'AGENTS', `${s.active} on · ${s.awaitingReview} review`, items, hints(c), mon, 1)
+}
+export function agentDetailItems(a: AgentSummaryLite['agents'][number]): MenuItem[] {
+  return [a.status === 'ACTIVE' ? { id: 'pause', label: 'Pause this agent' } : { id: 'resume', label: 'Resume this agent' }, { id: 'back', label: 'Back' }]
+}
+export function agentDetailScreen(a: AgentSummaryLite['agents'][number], items: MenuItem[], c: ViewCtx): ScreenSpec {
+  const body = `${a.name}\nStatus: ${a.status.toLowerCase()} · ${RUN_SHORT[a.runState] ?? a.runState.toLowerCase()}\nLast check: ${(a.lastOutcome ?? 'none yet').replace(/_/g, ' ').toLowerCase()}\nEdit strategies in the companion.`
+  return detailScreen({ key: `agent-${a.id}`, title: 'AGENT', context: a.status.toLowerCase(), body, bodyLines: 4, items, hint: hints(c) })
+}
+export function agentProposalItems(p: AgentSummaryLite['proposals'][number]): MenuItem[] {
+  return [...(p.status === 'BLOCKED' ? [] : [{ id: 'fresh', label: 'Get fresh preview' }]), { id: 'dismiss', label: 'Dismiss' }, { id: 'back', label: 'Back' }]
+}
+export function agentProposalScreen(p: AgentSummaryLite['proposals'][number], items: MenuItem[], c: ViewCtx): ScreenSpec {
+  const what = `${p.side ?? ''} ${p.instrumentId ? sym(p.instrumentId).base : ''} ~${usdOf(c)(p.notionalUsd, 0)}`
+  const body = `${p.agentName}\nprepared: ${what}\n${p.account}\nNo order placed. You confirm a fresh preview.`
+  return detailScreen({ key: `aprop-${p.id}`, title: p.status === 'BLOCKED' ? 'BLOCKED BY RISK' : 'AGENT OPPORTUNITY', context: 'not an order', body, bodyLines: 4, items, hint: hints(c, 'select'), bind: p.id })
 }

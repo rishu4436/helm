@@ -23,7 +23,7 @@ import type { ViewCtx } from '../ux/format'
 import { usdOf } from '../ux/format'
 import { EXPLAIN, term } from '../ux/terms'
 import * as M from '../ux/model'
-import type { HelmBackend, VoiceContext, VoiceResult } from './backend'
+import type { AgentSummary, HelmBackend, VoiceContext, VoiceResult } from './backend'
 
 export type Input = { kind: 'tap'; index?: number; name?: string; source: 'list' | 'text' | 'sys' } | { kind: 'double' } | { kind: 'swipe'; dir: 'up' | 'down' }
 export interface Host {
@@ -93,6 +93,7 @@ export class Controller {
   private originOf = new Map<string, number>()
   accts: Acct[] = []
   portfolio: PortfolioPayload | null = null
+  agentSum: AgentSummary | null = null
   activity: ActivityPayload | null = null
   prefs: Prefs = DEFAULT_PREFS
   watch: WatchItem[] = []
@@ -122,8 +123,10 @@ export class Controller {
   async refresh(force = false) {
     if (!force && this.now() - this.loaded < 3000) return
     const b = this.backend
-    const [a, p, act, pr] = await Promise.allSettled([b.accounts(), b.portfolio(), b.activity(), b.prefs()])
+    const [a, p, act, pr, ag] = await Promise.allSettled([b.accounts(), b.portfolio(), b.activity(), b.prefs(), b.agents()])
     if (b !== this.backend) return
+    // Agents are optional for G2 (older servers lack them): absence just hides the Agents row.
+    this.agentSum = ag.status === 'fulfilled' ? ag.value : null
     if (a.status === 'fulfilled') this.accts = a.value
     if (p.status === 'fulfilled') this.portfolio = p.value.portfolio
     if (act.status === 'fulfilled') this.activity = act.value
@@ -252,7 +255,7 @@ export class Controller {
   // ---------------- HOME ----------------
   homeView(): View {
     const g = M.glance(this.portfolio, this.accts, this.activity?.current ?? [], this.prefs, this.now())
-    const items: MenuItem[] = V.homeItems(g, this.ctx, { watchTop: this.watch[0] ?? null, activityNow: this.activity?.current.length ?? 0 })
+    const items: MenuItem[] = V.homeItems(g, this.ctx, { watchTop: this.watch[0] ?? null, activityNow: this.activity?.current.length ?? 0, agents: this.agentSum && (this.agentSum.active || this.agentSum.paused || this.agentSum.awaitingReview) ? { active: this.agentSum.active, review: this.agentSum.awaitingReview } : null })
     if (this.backend.kind === 'practice') items.unshift({ id: 'finish', label: 'Finish practice · back to your accounts' })
     return {
       name: 'home', items, build: () => V.homeScreen(g, this.portfolio, items, this.ctx, this.prefs.metrics, this.backend.kind === 'practice' ? 'PRACTICE · sample data' : undefined),
@@ -263,6 +266,7 @@ export class Controller {
   private homeAction(id: string, ref?: string) {
     switch (id) {
       case 'finish': return this.finishPractice()
+      case 'agents': return this.openAgents()
       case 'alert': return ref ? this.openEvent(ref) : this.openActivity()
       case 'positions': return this.openPositions({})
       case 'portfolio': return this.openPortfolio()
@@ -909,6 +913,54 @@ export class Controller {
       return v
     })
   }
+  // ---------------- HELM AGENTS ----------------
+  /** Agents run on the HELM server; G2 only shows status and lets the user pause/resume or review an opportunity. */
+  openAgents(mode: 'push' | 'replace' = 'push') {
+    return this.open('Loading agents', async () => {
+      this.agentSum = await this.backend.agents()
+      return this.agentsView(this.agentSum)
+    }, mode)
+  }
+  private agentsView(sum: AgentSummary): View {
+    const items = V.agentsItems(sum, this.ctx)
+    return {
+      name: 'agents', items, build: () => V.agentsScreen(sum, items, this.ctx),
+      tickMs: 15000, onTick: async () => { try { const n = await this.backend.agents(); this.agentSum = n; if (this.view?.name === 'agents' && !this.busy) await this.replace(this.agentsView(n)) } catch { /* keep last */ } },
+      onItem: async it => {
+        if (it.id === 'back') return this.back()
+        if (it.id === 'pause-all') { const n = await this.backend.pauseAllAgents().catch(() => 0); this.log(`paused ${n} agents`); return this.replace(this.infoView('agents-paused', 'AGENTS PAUSED', `${n}`, `${n} agent(s) paused.\nExisting exchange orders and stops\nwere not changed.`, [{ id: 'back', label: 'Back' }], () => this.openAgents('replace'))) }
+        if (it.id === 'agent') { const a = sum.agents.find(x => x.id === it.ref); return a ? this.push(this.agentDetailView(a)) : undefined }
+        if (it.id === 'proposal') { const p = sum.proposals.find(x => x.id === it.ref); return p ? this.push(this.agentProposalView(p)) : undefined }
+      },
+    }
+  }
+  private agentDetailView(a: AgentSummary['agents'][number]): View {
+    const items = V.agentDetailItems(a)
+    return {
+      name: 'agent', items, build: () => V.agentDetailScreen(a, items, this.ctx),
+      onItem: async it => {
+        if (it.id === 'pause' || it.id === 'resume') {
+          try { await this.backend.agentAction(a.id, it.id) } catch (e) { return this.push(this.recoveryView('AGENT', `${(e as Error).message}`.slice(0, 80), [{ id: 'back', label: 'Back' }])) }
+          this.log(`agent ${a.id} ${it.id}`)
+          return this.replace(this.agentDetailView({ ...a, status: it.id === 'pause' ? 'PAUSED' : 'ACTIVE', runState: it.id === 'pause' ? 'IDLE' : 'WAITING' }))
+        }
+        return this.back()
+      },
+    }
+  }
+  private agentProposalView(p: AgentSummary['proposals'][number]): View {
+    const items = V.agentProposalItems(p)
+    return {
+      name: 'agent-proposal', items, build: () => V.agentProposalScreen(p, items, this.ctx),
+      onItem: async it => {
+        // Fresh preview → the standard review → confirm → receipt flow. The old proposal is never a token.
+        if (it.id === 'fresh') return this.runPreview(() => this.backend.reviewAgentProposal(p.id), null)
+        if (it.id === 'dismiss') { await this.backend.dismissAgentProposal(p.id).catch(() => undefined); return this.openAgents('replace') }
+        return this.back()
+      },
+    }
+  }
+
   moreView(): View {
     const items = V.moreItems(this.ctx)
     return {

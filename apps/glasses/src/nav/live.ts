@@ -2,7 +2,7 @@
 import { call, type PreviewResp, type Receipt, type Ticket } from '../api'
 import type { Acct, ActivityPayload, PortfolioPayload, Prefs, Snapshot, VenueQuote, WatchItem } from '../ux/types'
 import { withDefaults } from '../ux/types'
-import type { HelmBackend, VoiceContext, VoiceResult } from './backend'
+import type { AgentSummary, HelmBackend, VoiceContext, VoiceResult } from './backend'
 
 export class LiveBackend implements HelmBackend {
   readonly kind = 'live' as const
@@ -34,4 +34,9 @@ export class LiveBackend implements HelmBackend {
   savePrefs(patch: Partial<Prefs>) { return this.send<{ preferences: Partial<Prefs> }>('PUT', '/v1/preferences', patch).then(r => withDefaults(r.preferences)) }
   async setActive(accountId: string) { await this.send('POST', '/v1/device/active-account', { accountId }) }
   voice(input: { transcript?: string; audioBase64?: string; sampleRate?: number }, ctx: VoiceContext) { return this.send<VoiceResult>('POST', '/v1/voice/command', { ...input, context: ctx }, 40000) }
+  agents() { return this.get<AgentSummary>('/v1/agents/summary') }
+  async agentAction(id: string, action: 'pause' | 'resume') { await this.send('POST', `/v1/agents/${encodeURIComponent(id)}/${action}`, {}) }
+  pauseAllAgents() { return this.send<{ paused: number }>('POST', '/v1/agents/pause-all', {}).then(r => r.paused) }
+  reviewAgentProposal(id: string) { return this.send<{ preview: PreviewResp }>('POST', `/v1/agent-proposals/${encodeURIComponent(id)}/review`, {}).then(r => r.preview) }
+  async dismissAgentProposal(id: string) { await this.send('POST', `/v1/agent-proposals/${encodeURIComponent(id)}/dismiss`, {}) }
 }

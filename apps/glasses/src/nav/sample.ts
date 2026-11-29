@@ -6,7 +6,7 @@ import type { PreviewResp, Receipt, Ticket } from '../api'
 import type { Acct, ActivityItem, ActivityPayload, PHolding, PortfolioPayload, POrder, PPosition, Prefs, Snapshot, VenueQuote, WatchItem } from '../ux/types'
 import { DEFAULT_PREFS, withDefaults } from '../ux/types'
 import { isLong, posKey, sym } from '../ux/model'
-import type { HelmBackend, VoiceContext, VoiceResult } from './backend'
+import type { AgentSummary, HelmBackend, VoiceContext, VoiceResult } from './backend'
 import { resolveVoiceLocally } from './voice-local'
 
 export const SAMPLE_PX: Record<string, number> = { BTC: 59420, ETH: 1656, SOL: 92.4, BNB: 610 }
@@ -24,6 +24,12 @@ export class SampleBackend implements HelmBackend {
   private acked = new Set<string>()
   private dismissed = new Set<string>()
   private previews = new Map<string, { p: PreviewResp; t: Ticket | null; used: boolean }>()
+  /** SAMPLE agents (deterministic, labelled): one Strategy agent with an opportunity waiting, one Guardian. */
+  private sampleAgents: AgentSummary['agents'] = [
+    { id: 'sa-1', name: 'BTC breakout (sample)', status: 'ACTIVE', runState: 'AWAITING_APPROVAL', lastOutcome: 'TRIGGERED', lastEvaluatedAt: null },
+    { id: 'sa-2', name: 'Missing-stop guardian (sample)', status: 'ACTIVE', runState: 'WAITING', lastOutcome: 'NOT_MET', lastEvaluatedAt: null },
+  ]
+  private sampleProposals: AgentSummary['proposals'] = [{ id: 'sp-1', agentName: 'BTC breakout (sample)', status: 'OPEN', side: 'BUY', notionalUsd: '50', instrumentId: 'binance:spot:BTC-USDT', account: 'Binance (sample)', createdAt: new Date(0).toISOString(), expiresAt: new Date(8.64e15).toISOString() }]
 
   constructor(readonly kind: 'sample' | 'practice' = 'sample', prefs?: Partial<Prefs>, private readonly clock: () => number = () => Date.now()) {
     const tag = kind === 'practice' ? 'practice' : 'sample'
@@ -172,4 +178,17 @@ export class SampleBackend implements HelmBackend {
     const { portfolio } = await this.portfolio()
     return resolveVoiceLocally(input.transcript ?? '', ctx, this.accts, portfolio, { sttProvider: 'typed', sttLabel: 'typed (sample)' })
   }
+  async agents(): Promise<AgentSummary> {
+    const now = new Date(this.clock()).toISOString()
+    return { active: this.sampleAgents.filter(a => a.status === 'ACTIVE').length, paused: this.sampleAgents.filter(a => a.status === 'PAUSED').length, monitoring: 'HEALTHY', workerAgeSec: 5,
+      awaitingReview: this.sampleProposals.length, proposals: this.sampleProposals, agents: this.sampleAgents.map(a => ({ ...a, lastEvaluatedAt: now })), riskEvents: [] }
+  }
+  async agentAction(id: string, action: 'pause' | 'resume') { this.sampleAgents = this.sampleAgents.map(a => (a.id === id ? { ...a, status: action === 'pause' ? 'PAUSED' : 'ACTIVE', runState: action === 'pause' ? 'IDLE' : 'WAITING' } : a)) }
+  async pauseAllAgents() { const n = this.sampleAgents.filter(a => a.status === 'ACTIVE').length; this.sampleAgents = this.sampleAgents.map(a => ({ ...a, status: 'PAUSED', runState: 'IDLE' })); return n }
+  async reviewAgentProposal(id: string) {
+    const p = this.sampleProposals.find(x => x.id === id)
+    if (!p) throw Object.assign(new Error('Proposal not found'), { code: 'NOT_FOUND' })
+    return this.preview({ accountId: 's-bin', asset: 'BTC', product: 'spot', side: 'BUY', type: 'MARKET', notional: p.notionalUsd ?? '50' } as Ticket)
+  }
+  async dismissAgentProposal(id: string) { this.sampleProposals = this.sampleProposals.filter(x => x.id !== id) }
 }

@@ -19,6 +19,13 @@ export type VoiceAction =
   | { kind: 'reject'; message: string }
 export interface VoiceResult { transcript: string; sttProvider: string; sttLabel: string | null; interpretation: string; action: VoiceAction }
 
+/** HELM Agent summary for the G2 Agents section (server-side agents keep running without the glasses). */
+export interface AgentSummary {
+  active: number; paused: number; monitoring: string; workerAgeSec: number | null; awaitingReview: number
+  proposals: Array<{ id: string; agentName: string; status: string; side: string | null; notionalUsd: string | null; instrumentId: string | null; account: string; createdAt: string; expiresAt: string }>
+  agents: Array<{ id: string; name: string; status: string; runState: string; lastOutcome: string | null; lastEvaluatedAt: string | null }>
+  riskEvents: Array<{ agentName: string; kind: string; message: string; at: string }>
+}
 /** Everything the controller needs from HELM. The G2 app implements it over HTTP; the landing demo and onboarding practice implement it locally. */
 export interface HelmBackend {
   readonly kind: 'live' | 'sample' | 'practice'
@@ -45,4 +52,10 @@ export interface HelmBackend {
   savePrefs(patch: Partial<Prefs>): Promise<Prefs>
   setActive(accountId: string): Promise<void>
   voice(input: { transcript?: string; audioBase64?: string; sampleRate?: number }, ctx: VoiceContext): Promise<VoiceResult>
+  agents(): Promise<AgentSummary>
+  agentAction(id: string, action: 'pause' | 'resume'): Promise<void>
+  pauseAllAgents(): Promise<number>
+  /** Opportunity → fresh preview with a new single-use token (the proposal itself is never a token). */
+  reviewAgentProposal(id: string): Promise<PreviewResp>
+  dismissAgentProposal(id: string): Promise<void>
 }
