@@ -1,0 +1,51 @@
+# Self-hosted HELM (Linux). Demo/paper/sandbox only — HELM_LIVE_TRADING must stay false.
+#   cp .env.example .env   # fill HELM_CREDENTIAL_KEY / HELM_SESSION_SECRET (openssl rand -base64 32)
+#   docker compose up -d db && docker compose run --rm migrate && docker compose up -d api worker companion
+#   optional: docker compose --profile stt up -d stt
+# The API runs with HELM_AGENT_WORKER=off so the dedicated worker container owns agent evaluation (both share the DB lease).
+services:
+  db:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: helm, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-helm-local-only}", POSTGRES_DB: helm }
+    volumes: [helm-db:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U helm"], interval: 5s, retries: 20 }
+    restart: unless-stopped
+  migrate:
+    build: .
+    command: ["pnpm", "--filter", "@helm/api", "db:deploy"]
+    environment: &common
+      DATABASE_URL: "postgresql://helm:${POSTGRES_PASSWORD:-helm-local-only}@db:5432/helm"
+      HELM_CREDENTIAL_KEY: "${HELM_CREDENTIAL_KEY:?set in .env}"
+      HELM_SESSION_SECRET: "${HELM_SESSION_SECRET:?set in .env}"
+      HELM_LIVE_TRADING: "false"
+    depends_on: { db: { condition: service_healthy } }
+    restart: "no"
+  api:
+    build: .
+    environment:
+      <<: *common
+      HELM_AGENT_WORKER: "off"
+      HELM_STT_PROVIDER: "${HELM_STT_PROVIDER:-deterministic}"
+      HELM_STT_LOCAL_URL: "http://stt:8178"
+      HELM_CORS_ORIGINS: "${HELM_CORS_ORIGINS:-http://localhost:3000}"
+    ports: ["4000:4000"]
+    depends_on: { db: { condition: service_healthy } }
+    restart: unless-stopped
+  worker:
+    build: .
+    command: ["pnpm", "--filter", "@helm/api", "worker"]
+    environment: { <<: *common, WORKER_HEALTH_PORT: "4100" }
+    healthcheck: { test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4100/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"], interval: 30s }
+    depends_on: { db: { condition: service_healthy } }
+    restart: unless-stopped
+  companion:
+    build: { context: ., dockerfile: apps/companion/Dockerfile, args: { NEXT_PUBLIC_HELM_API: "http://localhost:4000" } }
+    ports: ["3000:3000"]
+    depends_on: [api]
+    restart: unless-stopped
+  stt:
+    profiles: [stt]
+    build: services/stt
+    restart: unless-stopped
+volumes:
+  helm-db: {}

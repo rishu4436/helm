@@ -75,4 +75,4 @@ class H(BaseHTTPRequestHandler):
         self._json(200, {"text": text[:500], "confidence": conf, "noSpeechProb": nsp, "durationMs": int(info.duration * 1000), "elapsedMs": int((time.time() - t) * 1000), "model": f"faster-whisper:{MODEL}", "language": info.language})
 
 
-ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()
+ThreadingHTTPServer((os.environ.get("HELM_STT_HOST", "127.0.0.1"), PORT), H).serve_forever()
