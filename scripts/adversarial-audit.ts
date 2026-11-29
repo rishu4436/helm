@@ -75,7 +75,7 @@ async function main() {
   for (let round = 0; round < 2; round++) {
     const batch = await Promise.all([0, 1].map(async k => {
       const a = await mkAgent(`ADV pause race ${round}.${k}`, acct)
-      await sleep(Math.floor(Math.random() * 3000))
+      await sleep(Math.floor(Math.random() * 18000)) // spread across worker ticks so some pauses land mid-evaluation
       const p = await pauseNow(a.id)
       return { agent: a.id, pauseStatus: p.status, pausedAt: Date.now() }
     }))
@@ -84,7 +84,8 @@ async function main() {
       const ps = await proposalsOf(r.agent)
       const late = ps.filter(p => Date.parse(p.createdAt) > r.pausedAt + 1500)
       if (late.length) violations++
-      race.push({ ...r, proposals: ps.length, afterPause: late.length, status: (await j('GET', `/v1/agents/${r.agent}`)).data?.agent?.status })
+      const dec = ((await j('GET', `/v1/agents/${r.agent}/decisions?limit=50`)).data?.decisions ?? []) as Array<{ kind: string }>
+      race.push({ ...r, decisions: dec.map(d => d.kind).join(','), proposals: ps.length, afterPause: late.length, status: (await j('GET', `/v1/agents/${r.agent}`)).data?.agent?.status })
       await retire(r.agent)
     }
   }

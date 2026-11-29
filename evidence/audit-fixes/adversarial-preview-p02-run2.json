@@ -1,0 +1,64 @@
+{
+  "api": "https://helm-api-agents-preview.onrender.com",
+  "startedAt": "2026-11-29T10:58:37.179Z",
+  "health": {
+    "status": "ok",
+    "db": "ok",
+    "liveTrading": false,
+    "time": "2026-11-29T10:58:37.396Z"
+  },
+  "finishedAt": "2026-11-29T11:00:38.895Z",
+  "results": [
+    {
+      "check": "P0-2 no proposal is committed after pause (4 racing agents)",
+      "pass": true,
+      "detail": [
+        {
+          "agent": "cmx1q7mat01ryfn3kz5lhwpt9",
+          "pauseStatus": 200,
+          "pausedAt": 1795949920858,
+          "proposals": 0,
+          "afterPause": 0,
+          "status": "PAUSED"
+        },
+        {
+          "agent": "cmx1q7mp601s9fn3kahmv0kjo",
+          "pauseStatus": 200,
+          "pausedAt": 1795949921660,
+          "proposals": 0,
+          "afterPause": 0,
+          "status": "PAUSED"
+        },
+        {
+          "agent": "cmx1q8h8301tqfn3kp5i69b6e",
+          "pauseStatus": 200,
+          "pausedAt": 1795949962617,
+          "proposals": 0,
+          "afterPause": 0,
+          "status": "PAUSED"
+        },
+        {
+          "agent": "cmx1q8h9n01ttfn3khgizfbwb",
+          "pauseStatus": 200,
+          "pausedAt": 1795949961353,
+          "proposals": 0,
+          "afterPause": 0,
+          "status": "PAUSED"
+        }
+      ]
+    },
+    {
+      "check": "P0-2 edit mid-evaluation: no proposal for a stale policy version",
+      "pass": true,
+      "detail": {
+        "editStatus": 200,
+        "agentStatus": "PAUSED",
+        "proposals": [],
+        "editedAt": "2026-11-29T11:00:02.244Z",
+        "staleAfterEdit": 0
+      }
+    }
+  ],
+  "passed": 2,
+  "failed": 0
+}

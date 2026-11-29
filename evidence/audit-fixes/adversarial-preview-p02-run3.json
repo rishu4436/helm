@@ -1,0 +1,68 @@
+{
+  "api": "https://helm-api-agents-preview.onrender.com",
+  "startedAt": "2026-11-29T11:03:33.843Z",
+  "health": {
+    "status": "ok",
+    "db": "ok",
+    "liveTrading": false,
+    "time": "2026-11-29T11:03:34.160Z"
+  },
+  "finishedAt": "2026-11-29T11:05:57.242Z",
+  "results": [
+    {
+      "check": "P0-2 no proposal is committed after pause (4 racing agents)",
+      "pass": true,
+      "detail": [
+        {
+          "agent": "cmx1qdzkk01wufn3klbga3cve",
+          "pauseStatus": 200,
+          "pausedAt": 1795950226179,
+          "decisions": "PAUSED,NOTIFIED,PROPOSAL_CREATED,ACTIVATED,CREATED",
+          "proposals": 1,
+          "afterPause": 0,
+          "status": "PAUSED"
+        },
+        {
+          "agent": "cmx1qdzlj01x1fn3kbnf9fagp",
+          "pauseStatus": 200,
+          "pausedAt": 1795950229389,
+          "decisions": "PAUSED,NOTIFIED,PROPOSAL_CREATED,ACTIVATED,CREATED",
+          "proposals": 1,
+          "afterPause": 0,
+          "status": "PAUSED"
+        },
+        {
+          "agent": "cmx1qf3wq01yyfn3k0prz6cq6",
+          "pauseStatus": 200,
+          "pausedAt": 1795950278315,
+          "decisions": "PAUSED,NOTIFIED,PROPOSAL_CREATED,ACTIVATED,CREATED",
+          "proposals": 1,
+          "afterPause": 0,
+          "status": "PAUSED"
+        },
+        {
+          "agent": "cmx1qf3x201z1fn3km2hclacd",
+          "pauseStatus": 200,
+          "pausedAt": 1795950280000,
+          "decisions": "PAUSED,NOTIFIED,PROPOSAL_CREATED,ACTIVATED,CREATED",
+          "proposals": 1,
+          "afterPause": 0,
+          "status": "PAUSED"
+        }
+      ]
+    },
+    {
+      "check": "P0-2 edit mid-evaluation: no proposal for a stale policy version",
+      "pass": true,
+      "detail": {
+        "editStatus": 200,
+        "agentStatus": "PAUSED",
+        "proposals": [],
+        "editedAt": "2026-11-29T11:05:20.233Z",
+        "staleAfterEdit": 0
+      }
+    }
+  ],
+  "passed": 2,
+  "failed": 0
+}

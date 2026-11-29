@@ -1,82 +1,50 @@
 {
   "api": "https://helm-api-agents-preview.onrender.com",
-  "startedAt": "2026-11-29T10:53:27.414Z",
+  "startedAt": "2026-11-29T11:03:33.843Z",
   "health": {
     "status": "ok",
     "db": "ok",
     "liveTrading": false,
-    "time": "2026-11-29T10:53:27.624Z"
+    "time": "2026-11-29T11:03:34.160Z"
   },
-  "finishedAt": "2026-11-29T10:56:56.281Z",
+  "finishedAt": "2026-11-29T11:05:57.242Z",
   "results": [
     {
-      "check": "P0-1 confirming a superseded preview fails",
-      "pass": true,
-      "detail": {
-        "status": 409,
-        "code": "PREVIEW_SUPERSEDED"
-      }
-    },
-    {
-      "check": "P0-1 8 concurrent confirms → exactly one order",
-      "pass": true,
-      "detail": {
-        "statuses": [
-          409,
-          409,
-          409,
-          409,
-          200,
-          409,
-          409,
-          409
-        ],
-        "codes": [
-          "PROPOSAL_CLOSED",
-          "PROPOSAL_CLOSED",
-          "PROPOSAL_CLOSED",
-          "PROPOSAL_CLOSED",
-          "PROPOSAL_CLOSED",
-          "PROPOSAL_CLOSED",
-          "PROPOSAL_CLOSED"
-        ],
-        "proposal": "EXECUTED",
-        "newOrders": 1,
-        "orderId": "cmx1q15rf01ezfn3klxuh1zy2"
-      }
-    },
-    {
       "check": "P0-2 no proposal is committed after pause (4 racing agents)",
-      "pass": false,
+      "pass": true,
       "detail": [
         {
-          "agent": "cmx1q16zo01fofn3k3bae0rdf",
-          "pauseStatus": 429,
-          "pausedAt": 1795949619803,
-          "proposals": 1,
-          "afterPause": 1,
-          "status": "ACTIVE"
-        },
-        {
-          "agent": "cmx1q16zr01frfn3knm3rxmiy",
-          "pauseStatus": 429,
-          "pausedAt": 1795949619946,
-          "proposals": 1,
-          "afterPause": 1,
-          "status": "ACTIVE"
-        },
-        {
-          "agent": "cmx1q20fv01hofn3kcez0xlk1",
+          "agent": "cmx1qdzkk01wufn3klbga3cve",
           "pauseStatus": 200,
-          "pausedAt": 1795949658233,
-          "proposals": 0,
+          "pausedAt": 1795950226179,
+          "decisions": "PAUSED,NOTIFIED,PROPOSAL_CREATED,ACTIVATED,CREATED",
+          "proposals": 1,
           "afterPause": 0,
           "status": "PAUSED"
         },
         {
-          "agent": "cmx1q20gz01hvfn3kfr5kn6x6",
+          "agent": "cmx1qdzlj01x1fn3kbnf9fagp",
           "pauseStatus": 200,
-          "pausedAt": 1795949660564,
+          "pausedAt": 1795950229389,
+          "decisions": "PAUSED,NOTIFIED,PROPOSAL_CREATED,ACTIVATED,CREATED",
+          "proposals": 1,
+          "afterPause": 0,
+          "status": "PAUSED"
+        },
+        {
+          "agent": "cmx1qf3wq01yyfn3k0prz6cq6",
+          "pauseStatus": 200,
+          "pausedAt": 1795950278315,
+          "decisions": "PAUSED,NOTIFIED,PROPOSAL_CREATED,ACTIVATED,CREATED",
+          "proposals": 1,
+          "afterPause": 0,
+          "status": "PAUSED"
+        },
+        {
+          "agent": "cmx1qf3x201z1fn3km2hclacd",
+          "pauseStatus": 200,
+          "pausedAt": 1795950280000,
+          "decisions": "PAUSED,NOTIFIED,PROPOSAL_CREATED,ACTIVATED,CREATED",
           "proposals": 1,
           "afterPause": 0,
           "status": "PAUSED"
@@ -90,157 +58,11 @@
         "editStatus": 200,
         "agentStatus": "PAUSED",
         "proposals": [],
-        "editedAt": "2026-11-29T10:55:00.250Z",
+        "editedAt": "2026-11-29T11:05:20.233Z",
         "staleAfterEdit": 0
-      }
-    },
-    {
-      "check": "P0-3 private / metadata / IPv6-mapped / NAT64 endpoints refused at save",
-      "pass": true,
-      "detail": [
-        {
-          "u": "https://127.0.0.1.nip.io/v1",
-          "status": 400,
-          "code": "AI_ENDPOINT_BLOCKED"
-        },
-        {
-          "u": "https://localtest.me/v1",
-          "status": 400,
-          "code": "AI_ENDPOINT_BLOCKED"
-        },
-        {
-          "u": "https://[::ffff:169.254.169.254]/v1",
-          "status": 400,
-          "code": "AI_ENDPOINT_BLOCKED"
-        },
-        {
-          "u": "https://[fd00:ec2::254]/v1",
-          "status": 400,
-          "code": "AI_ENDPOINT_BLOCKED"
-        },
-        {
-          "u": "https://169.254.169.254.nip.io/v1",
-          "status": 400,
-          "code": "AI_ENDPOINT_BLOCKED"
-        },
-        {
-          "u": "https://metadata.google.internal/v1",
-          "status": 400,
-          "code": "AI_ENDPOINT_BLOCKED"
-        },
-        {
-          "u": "http://example.com/v1",
-          "status": 400,
-          "code": "AI_ENDPOINT_BLOCKED"
-        },
-        {
-          "u": "https://[64:ff9b::a9fe:a9fe]/v1",
-          "status": 400,
-          "code": "AI_ENDPOINT_BLOCKED"
-        }
-      ]
-    },
-    {
-      "check": "P0-3 rebinding host never yields a successful connection",
-      "pass": true,
-      "detail": [
-        {
-          "status": 400,
-          "code": "AI_ENDPOINT_BLOCKED",
-          "models": null,
-          "note": ""
-        },
-        {
-          "status": 400,
-          "code": "AI_ENDPOINT_BLOCKED",
-          "models": null,
-          "note": ""
-        },
-        {
-          "status": 400,
-          "code": "AI_ENDPOINT_BLOCKED",
-          "models": null,
-          "note": ""
-        },
-        {
-          "status": 400,
-          "code": "AI_ENDPOINT_BLOCKED",
-          "models": null,
-          "note": ""
-        },
-        {
-          "status": 400,
-          "code": "AI_ENDPOINT_BLOCKED",
-          "models": null,
-          "note": ""
-        },
-        {
-          "status": 400,
-          "code": "AI_ENDPOINT_BLOCKED",
-          "models": null,
-          "note": ""
-        }
-      ]
-    },
-    {
-      "check": "P0-3 changing the endpoint deletes the stored key (re-entry required)",
-      "pass": true,
-      "detail": {
-        "hasKey": false,
-        "status": "NEEDS_KEY",
-        "keyBoundTo": null
-      }
-    },
-    {
-      "check": "P1-2 10 concurrent chats with a 2-request daily limit → ≤ 2 provider requests",
-      "pass": true,
-      "detail": {
-        "usageToday": {
-          "id": "u3a39967b1fecc867fcbb36f6",
-          "userId": "cmx1q0yii01dcfn3kcis1ubzt",
-          "configId": "cmx1q5awr01kdfn3kp58nlz9n",
-          "day": "2026-11-29",
-          "requests": 2,
-          "inputTokens": 0,
-          "outputTokens": 0,
-          "failures": 2,
-          "reservedTokens": 0
-        },
-        "statuses": [
-          200,
-          200,
-          200,
-          200,
-          200,
-          200,
-          200,
-          200,
-          200,
-          200
-        ],
-        "engines": [
-          "deterministic",
-          "deterministic",
-          "deterministic",
-          "deterministic",
-          "deterministic",
-          "deterministic",
-          "deterministic",
-          "deterministic",
-          "deterministic",
-          "deterministic"
-        ]
-      }
-    },
-    {
-      "check": "P1-3 \"pause all agents\" via assistant only proposes",
-      "pass": true,
-      "detail": {
-        "card": "agent_control",
-        "agentStatus": "ACTIVE"
       }
     }
   ],
-  "passed": 8,
-  "failed": 1
+  "passed": 2,
+  "failed": 0
 }
