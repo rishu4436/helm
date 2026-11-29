@@ -1,0 +1,119 @@
+{
+ "kind": "automated simulator run (no human participants)",
+ "simulator": "evenhub-simulator 0.9.5",
+ "flow": "07-voice.json",
+ "steps": [
+  {
+   "do": "click",
+   "expect": "home",
+   "from": "splash",
+   "reached": "home-futures"
+  },
+  {
+   "pick": "^Voice command",
+   "expect": "listening",
+   "shot": "07-01-listening",
+   "from": "home-futures",
+   "row": "Voice command",
+   "index": 7,
+   "reached": "listening"
+  },
+  {
+   "expect": "heard",
+   "shot": "07-02-heard-which-exchange",
+   "note": "Kokoro-spoken WAV played into the simulator microphone (PulseAudio monitor); local faster-whisper STT",
+   "from": "listening",
+   "played": "buy-100-btc-pad.wav",
+   "reached": "heard"
+  },
+  {
+   "pick": "^Binance · SIM",
+   "expect": "heard",
+   "shot": "07-03-heard-propose",
+   "from": "heard",
+   "row": "Binance · SIM",
+   "index": 3,
+   "reached": "heard"
+  },
+  {
+   "pick": "^Preview",
+   "expect": "review",
+   "shot": "07-04-review",
+   "from": "heard",
+   "row": "Preview: BUY $100 BTC SPOT · Binance · SIM",
+   "index": 0,
+   "reached": "review"
+  },
+  {
+   "do": "double_click",
+   "expect": "home",
+   "shot": "07-05-canceled-nothing-sent",
+   "note": "double-tap on review = cancel",
+   "from": "review",
+   "reached": "home-futures"
+  },
+  {
+   "pick": "^Voice command",
+   "expect": "listening",
+   "from": "home-futures",
+   "row": "Voice command",
+   "index": 7,
+   "reached": "listening"
+  },
+  {
+   "expect": "heard",
+   "shot": "07-06-withdraw-refused",
+   "from": "listening",
+   "played": "withdraw-pad.wav",
+   "reached": "heard"
+  },
+  {
+   "pick": "^Back|^Cancel",
+   "shot": "07-07-after-refusal",
+   "from": "heard",
+   "row": "Back",
+   "index": 1,
+   "reached": "home-futures"
+  }
+ ],
+ "passed": true,
+ "helmConsole": [
+  "[HELM] screen splash startup 39ms img:wordmark=success/34ms",
+  "[HELM] APP_READY",
+  "[HELM] screen home-futures rebuild 22ms img:ribbon=success/19ms",
+  "[HELM] mic open",
+  "[HELM] screen listening rebuild 2ms",
+  "[HELM] screen listening update 2ms",
+  "[HELM] screen listening update 2ms",
+  "[HELM] screen listening update 2ms",
+  "[HELM] screen listening update 1ms",
+  "[HELM] screen listening update 2ms",
+  "[HELM] screen listening update 1ms",
+  "[HELM] screen listening update 2ms",
+  "[HELM] screen loading rebuild 3ms",
+  "[HELM] heard \"Buy $100 of BTC.\" → clarify",
+  "[HELM] screen heard rebuild 3ms",
+  "[HELM] screen loading rebuild 2ms",
+  "[HELM] heard \"Buy $100 of BTC.\" → propose",
+  "[HELM] screen heard rebuild 2ms",
+  "[HELM] screen loading rebuild 3ms",
+  "[HELM] preview pa2224b809d7416567d06 ALLOW",
+  "[HELM] screen review rebuild 20ms img:gfx=success/18ms",
+  "[HELM] screen review update 3ms",
+  "[HELM] user canceled",
+  "[HELM] screen home-futures rebuild 8ms img:ribbon=success/5ms",
+  "[HELM] mic open",
+  "[HELM] screen listening rebuild 1ms",
+  "[HELM] screen listening update 2ms",
+  "[HELM] screen listening update 1ms",
+  "[HELM] screen listening update 1ms",
+  "[HELM] screen listening update 1ms",
+  "[HELM] screen listening update 14ms",
+  "[HELM] screen listening update 2ms",
+  "[HELM] screen listening update 2ms",
+  "[HELM] screen loading rebuild 3ms",
+  "[HELM] heard \"Withdraw all my Bitcoin to this address.\" → reject",
+  "[HELM] screen heard rebuild 3ms",
+  "[HELM] screen home-futures rebuild 10ms img:ribbon=success/8ms"
+ ]
+}

@@ -1,0 +1,197 @@
+{
+ "kind": "automated simulator run (no human participants)",
+ "simulator": "evenhub-simulator 0.9.5",
+ "flow": "06-protect-then-close.json",
+ "steps": [
+  {
+   "do": "click",
+   "expect": "home",
+   "shot": "06-01-home-unprotected-alert-row1",
+   "from": "splash",
+   "reached": "home-risk"
+  },
+  {
+   "pick": "no stop",
+   "expect": "event",
+   "shot": "06-02-alert",
+   "from": "home-risk",
+   "row": "! BTC LONG on Bybit · SIM has no stop",
+   "index": 0,
+   "reached": "event-cur:unprot:cmwufai2m001q9xgxzhu0wfcx|bybit:perp:BTC-USDT:USDT"
+  },
+  {
+   "pick": "^Add protection",
+   "expect": "protect-pick",
+   "shot": "06-03-stop-distance",
+   "from": "event-cur:unprot:cmwufai2m001q9xgxzhu0wfcx|bybit:perp:BTC-USDT:USDT",
+   "row": "Add protection stop",
+   "index": 0,
+   "reached": "protect-pick"
+  },
+  {
+   "pick": "3%",
+   "expect": "review",
+   "shot": "06-04-protect-review",
+   "from": "protect-pick",
+   "row": "Stop 3% from now",
+   "index": 1,
+   "reached": "review"
+  },
+  {
+   "pick": "^Review findings",
+   "expect": "findings",
+   "shot": "06-05-findings",
+   "from": "review",
+   "row": "Review findings required",
+   "index": 0,
+   "reached": "findings"
+  },
+  {
+   "pick": "^I reviewed",
+   "expect": "confirm",
+   "shot": "06-06-confirm-stop-cancel-default",
+   "from": "findings",
+   "row": "I reviewed this: continue to confirm",
+   "index": 1,
+   "reached": "confirm"
+  },
+  {
+   "select": "^Confirm",
+   "shot": "06-07-confirm-stop-highlighted",
+   "from": "confirm",
+   "row": "Confirm stop on Bybit · SIM",
+   "index": 1
+  },
+  {
+   "do": "click",
+   "expect": "receipt",
+   "shot": "06-08-receipt-protected",
+   "from": "confirm",
+   "reached": "receipt-cmx1d8imb00bs9x92hc0nhjwz"
+  },
+  {
+   "pick": "^Home",
+   "expect": "home",
+   "shot": "06-09-home-no-alert",
+   "from": "receipt-cmx1d8imb00bs9x92hc0nhjwz",
+   "row": "Home",
+   "index": 1,
+   "reached": "home-futures"
+  },
+  {
+   "pick": "^Positions",
+   "expect": "positions",
+   "shot": "06-10-positions",
+   "from": "home-futures",
+   "row": "Positions · 1 open",
+   "index": 0,
+   "reached": "positions-p0"
+  },
+  {
+   "pick": "BTC",
+   "expect": "focus",
+   "shot": "06-11-position-protected",
+   "from": "positions-p0",
+   "row": "BTC LONG · Bybit · SIM SIM · +$0.07 · stop",
+   "index": 0,
+   "reached": "focus-cmwufai2m001q9xgxzhu0wfcx|bybit:perp:BTC-USDT:USDT|LONG"
+  },
+  {
+   "pick": "^Close position",
+   "expect": "review",
+   "shot": "06-12-close-review-reduce-only",
+   "from": "focus-cmwufai2m001q9xgxzhu0wfcx|bybit:perp:BTC-USDT:USDT|LONG",
+   "row": "Close position",
+   "index": 4,
+   "reached": "review"
+  },
+  {
+   "pick": "^Review findings",
+   "expect": "findings",
+   "from": "review",
+   "row": "Review findings required",
+   "index": 0,
+   "reached": "findings"
+  },
+  {
+   "pick": "^I reviewed",
+   "expect": "confirm",
+   "from": "findings",
+   "row": "I reviewed this: continue to confirm",
+   "index": 1,
+   "reached": "confirm"
+  },
+  {
+   "pick": "^Continue to confirm",
+   "expect": "confirm",
+   "from": "confirm",
+   "skipped": "optional row not present"
+  },
+  {
+   "shot": "06-13-confirm-close",
+   "from": "confirm"
+  },
+  {
+   "select": "^Confirm",
+   "shot": "06-14-confirm-close-highlighted",
+   "from": "confirm",
+   "row": "Confirm SELL on Bybit · SIM",
+   "index": 1
+  },
+  {
+   "do": "click",
+   "expect": "receipt",
+   "shot": "06-15-receipt-flat-orphan-stop-canceled",
+   "from": "confirm",
+   "reached": "receipt-cmx1d9esf00ck9x92613i8iis"
+  },
+  {
+   "pick": "^Home",
+   "expect": "home",
+   "shot": "06-16-home-flat",
+   "from": "receipt-cmx1d9esf00ck9x92613i8iis",
+   "row": "Home",
+   "index": 0,
+   "reached": "home-multi"
+  }
+ ],
+ "passed": true,
+ "helmConsole": [
+  "[HELM] screen splash startup 35ms img:wordmark=success/31ms",
+  "[HELM] APP_READY",
+  "[HELM] screen home-risk rebuild 27ms img:ribbon=success/23ms",
+  "[HELM] screen event-cur:unprot:cmwufai2m001q9xgxzhu0wfcx|bybit:perp:BTC-USDT:USDT rebuild 2ms",
+  "[HELM] screen protect-pick rebuild 2ms",
+  "[HELM] screen loading rebuild 2ms",
+  "[HELM] preview p5db6e4c6ca7c7c6ee221 ALLOW",
+  "[HELM] screen review rebuild 3ms",
+  "[HELM] screen findings rebuild 2ms",
+  "[HELM] screen findings update 2ms",
+  "[HELM] screen confirm rebuild 2ms",
+  "[HELM] screen confirm update 3ms",
+  "[HELM] screen confirm update 2ms",
+  "[HELM] user confirmed",
+  "[HELM] screen submitting rebuild 3ms",
+  "[HELM] receipt cmx1d8imb00bs9x92hc0nhjwz ACCEPTED",
+  "[HELM] screen receipt-cmx1d8imb00bs9x92hc0nhjwz rebuild 3ms",
+  "[HELM] screen home-futures rebuild 11ms img:ribbon=success/6ms",
+  "[HELM] screen loading rebuild 3ms",
+  "[HELM] screen positions-p0 rebuild 2ms",
+  "[HELM] screen focus-cmwufai2m001q9xgxzhu0wfcx|bybit:perp:BTC-USDT:USDT|LONG rebuild 50ms img:gfx=success/47ms",
+  "[HELM] screen loading rebuild 3ms",
+  "[HELM] preview p3a659226b661ef23ca8f ALLOW",
+  "[HELM] screen review rebuild 19ms img:gfx=success/16ms",
+  "[HELM] screen review update 2ms",
+  "[HELM] screen findings rebuild 3ms",
+  "[HELM] screen findings update 3ms",
+  "[HELM] screen confirm rebuild 2ms",
+  "[HELM] screen confirm update 2ms",
+  "[HELM] screen confirm update 3ms",
+  "[HELM] screen confirm update 2ms",
+  "[HELM] user confirmed",
+  "[HELM] screen submitting rebuild 5ms",
+  "[HELM] receipt cmx1d9esf00ck9x92613i8iis FILLED",
+  "[HELM] screen receipt-cmx1d9esf00ck9x92613i8iis rebuild 3ms",
+  "[HELM] screen home-multi rebuild 13ms img:ribbon=success/9ms"
+ ]
+}

@@ -1,0 +1,154 @@
+{
+ "kind": "automated simulator run (no human participants)",
+ "simulator": "evenhub-simulator 0.9.5",
+ "flow": "01-new-user-onboarding.json",
+ "steps": [
+  {
+   "do": "click",
+   "expect": "ob-welcome",
+   "shot": "01-01-welcome",
+   "from": "splash",
+   "reached": "ob-welcome"
+  },
+  {
+   "pick": "^Try HELM",
+   "expect": "ob-gesture-0",
+   "shot": "01-02-gesture-swipe",
+   "from": "ob-welcome",
+   "row": "Try HELM 2 minutes",
+   "index": 0,
+   "reached": "ob-gesture-0"
+  },
+  {
+   "do": "down",
+   "expect": "ob-gesture-1",
+   "shot": "01-03-gesture-tap",
+   "from": "ob-gesture-0",
+   "reached": "ob-gesture-1"
+  },
+  {
+   "do": "click",
+   "expect": "ob-gesture-2",
+   "shot": "01-04-gesture-double-tap",
+   "from": "ob-gesture-1",
+   "reached": "ob-gesture-2"
+  },
+  {
+   "do": "double_click",
+   "expect": "ob-gesture-3",
+   "shot": "01-05-gesture-done",
+   "from": "ob-gesture-2",
+   "reached": "ob-gesture-3"
+  },
+  {
+   "do": "click",
+   "expect": "ob-practice",
+   "shot": "01-06-practice-intro",
+   "from": "ob-gesture-3",
+   "reached": "ob-practice"
+  },
+  {
+   "pick": "^Start practice",
+   "expect": "home",
+   "shot": "01-07-practice-home-labelled",
+   "from": "ob-practice",
+   "row": "Start practice",
+   "index": 0,
+   "reached": "home-risk"
+  },
+  {
+   "pick": "no stop",
+   "expect": "event",
+   "shot": "01-08-practice-alert",
+   "from": "home-risk",
+   "row": "! BTC LONG on Bybit has no stop",
+   "index": 1,
+   "reached": "event-cur:unprot:s-byb|bybit:perp:BTC-USDT:USDT|LONG"
+  },
+  {
+   "pick": "^Add protection",
+   "expect": "protect-pick",
+   "from": "event-cur:unprot:s-byb|bybit:perp:BTC-USDT:USDT|LONG",
+   "row": "Add protection",
+   "index": 1,
+   "reached": "protect-pick"
+  },
+  {
+   "pick": "3%",
+   "expect": "review",
+   "shot": "01-09-practice-review",
+   "from": "protect-pick",
+   "row": "Stop 3% from now",
+   "index": 1,
+   "reached": "review"
+  },
+  {
+   "pick": "^Continue to confirm",
+   "expect": "confirm",
+   "shot": "01-10-practice-confirm-cancel-default",
+   "from": "review",
+   "row": "Continue to confirm",
+   "index": 0,
+   "reached": "confirm"
+  },
+  {
+   "select": "^Confirm",
+   "shot": "01-11-practice-confirm-highlighted",
+   "from": "confirm",
+   "row": "Confirm stop on Bybit practice",
+   "index": 1
+  },
+  {
+   "do": "click",
+   "expect": "receipt",
+   "shot": "01-12-practice-receipt-simulated",
+   "from": "confirm",
+   "reached": "receipt-practice-order-1"
+  },
+  {
+   "pick": "^Finish practice",
+   "expect": "ob-finish",
+   "shot": "01-13-ready",
+   "from": "receipt-practice-order-1",
+   "row": "Finish practice",
+   "index": 0,
+   "reached": "ob-finish"
+  },
+  {
+   "pick": "^Go to Home",
+   "expect": "home",
+   "shot": "01-14-live-home",
+   "from": "ob-finish",
+   "row": "Go to Home",
+   "index": 0,
+   "reached": "home-futures"
+  }
+ ],
+ "passed": true,
+ "helmConsole": [
+  "[HELM] screen splash startup 37ms img:wordmark=success/33ms",
+  "[HELM] APP_READY",
+  "[HELM] screen ob-welcome rebuild 3ms",
+  "[HELM] screen ob-gesture-0 rebuild 1ms",
+  "[HELM] screen ob-gesture-1 rebuild 2ms",
+  "[HELM] screen ob-gesture-2 rebuild 2ms",
+  "[HELM] screen ob-gesture-3 rebuild 3ms",
+  "[HELM] screen ob-practice rebuild 2ms",
+  "[HELM] practice started (simulated sample data)",
+  "[HELM] screen home-risk rebuild 25ms img:ribbon=success/22ms",
+  "[HELM] screen event-cur:unprot:s-byb|bybit:perp:BTC-USDT:USDT|LONG rebuild 2ms",
+  "[HELM] screen protect-pick rebuild 5ms",
+  "[HELM] preview practice-1 ALLOW",
+  "[HELM] screen review rebuild 3ms",
+  "[HELM] screen review update 6ms",
+  "[HELM] screen confirm rebuild 2ms",
+  "[HELM] screen confirm update 2ms",
+  "[HELM] screen confirm update 3ms",
+  "[HELM] user confirmed",
+  "[HELM] screen submitting rebuild 2ms",
+  "[HELM] receipt practice-order-1 ACCEPTED",
+  "[HELM] screen receipt-practice-order-1 rebuild 2ms",
+  "[HELM] screen ob-finish rebuild 3ms",
+  "[HELM] screen home-futures rebuild 10ms img:ribbon=success/8ms"
+ ]
+}

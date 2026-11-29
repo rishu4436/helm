@@ -1,0 +1,89 @@
+{
+ "kind": "automated simulator run (no human participants)",
+ "simulator": "evenhub-simulator 0.9.5",
+ "flow": "03-markets.json",
+ "steps": [
+  {
+   "do": "click",
+   "expect": "home",
+   "from": "splash",
+   "reached": "home-risk"
+  },
+  {
+   "pick": "^Markets",
+   "expect": "watchlist",
+   "shot": "03-01-watchlist-24h",
+   "from": "home-risk",
+   "row": "Markets",
+   "index": 2,
+   "reached": "watchlist"
+  },
+  {
+   "pick": "^BTC",
+   "expect": "market",
+   "shot": "03-02-btc-snapshot-24h-chart",
+   "from": "watchlist",
+   "row": "BTC   59,342 · -1.1% 24h",
+   "index": 0,
+   "reached": "market-BTC"
+  },
+  {
+   "pick": "^Compare venues",
+   "expect": "venue",
+   "shot": "03-03-venue-compare",
+   "from": "market-BTC",
+   "row": "Compare venues Venue Compass",
+   "index": 0,
+   "reached": "venues-BTC"
+  },
+  {
+   "pick": "^Binance",
+   "shot": "03-04-venue-binance",
+   "from": "venues-BTC",
+   "row": "Binance · 0.00 bp · 0.3s · lowest",
+   "index": 0,
+   "reached": "venue-BTC-binance"
+  },
+  {
+   "do": "double_click",
+   "expect": "venues",
+   "from": "venue-BTC-binance",
+   "reached": "venues-BTC"
+  },
+  {
+   "do": "double_click",
+   "expect": "market",
+   "from": "venues-BTC",
+   "reached": "market-BTC"
+  },
+  {
+   "do": "double_click",
+   "expect": "watchlist",
+   "from": "market-BTC",
+   "reached": "watchlist"
+  },
+  {
+   "do": "double_click",
+   "expect": "home",
+   "shot": "03-05-back-home",
+   "from": "watchlist",
+   "reached": "home-risk"
+  }
+ ],
+ "passed": true,
+ "helmConsole": [
+  "[HELM] screen splash startup 34ms img:wordmark=success/30ms",
+  "[HELM] APP_READY",
+  "[HELM] screen home-risk rebuild 27ms img:ribbon=success/23ms",
+  "[HELM] screen watchlist rebuild 3ms",
+  "[HELM] screen loading rebuild 3ms",
+  "[HELM] screen market-BTC rebuild 40ms img:gfx=success/37ms",
+  "[HELM] screen loading rebuild 3ms",
+  "[HELM] screen venues-BTC rebuild 14ms img:gfx=success/12ms",
+  "[HELM] screen venue-BTC-binance rebuild 2ms",
+  "[HELM] screen venues-BTC rebuild 6ms img:gfx=success/4ms",
+  "[HELM] screen market-BTC rebuild 4ms img:gfx=success/3ms",
+  "[HELM] screen watchlist rebuild 2ms",
+  "[HELM] screen home-risk rebuild 9ms img:ribbon=success/7ms"
+ ]
+}

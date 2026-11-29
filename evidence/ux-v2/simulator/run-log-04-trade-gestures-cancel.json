@@ -1,0 +1,102 @@
+{
+ "kind": "automated simulator run (no human participants)",
+ "simulator": "evenhub-simulator 0.9.5",
+ "flow": "04-trade-gestures-cancel.json",
+ "steps": [
+  {
+   "do": "click",
+   "expect": "home",
+   "from": "splash",
+   "reached": "home-risk"
+  },
+  {
+   "pick": "^Trade",
+   "expect": "build-asset",
+   "shot": "04-01-pick-asset",
+   "from": "home-risk",
+   "row": "Trade",
+   "index": 3,
+   "reached": "build-asset"
+  },
+  {
+   "pick": "^ETH",
+   "expect": "build-account",
+   "shot": "04-02-pick-account",
+   "from": "build-asset",
+   "row": "ETH · 1,644.3",
+   "index": 1,
+   "reached": "build-account"
+  },
+  {
+   "pick": "^Binance · SIM",
+   "shot": "04-03-market-direction",
+   "from": "build-account",
+   "row": "Binance · SIM · SIM · last used",
+   "index": 0,
+   "reached": "build-product"
+  },
+  {
+   "pick": "^Buy ETH",
+   "shot": "04-04-size",
+   "from": "build-product",
+   "row": "Buy ETH · spot, hold the coin",
+   "index": 0,
+   "reached": "build-size"
+  },
+  {
+   "pick": "^\\$25",
+   "expect": "review",
+   "shot": "04-05-review",
+   "from": "build-size",
+   "row": "$25 · recent",
+   "index": 0,
+   "reached": "review"
+  },
+  {
+   "pick": "^Review findings",
+   "shot": "04-06-findings",
+   "from": "review",
+   "row": "Review findings required",
+   "index": 0,
+   "reached": "findings"
+  },
+  {
+   "pick": "^I reviewed",
+   "expect": "confirm",
+   "shot": "04-07-confirm-cancel-default",
+   "from": "findings",
+   "row": "I reviewed this: continue to confirm",
+   "index": 1,
+   "reached": "confirm"
+  },
+  {
+   "do": "click",
+   "expect": "home",
+   "shot": "04-08-cancelled-nothing-sent",
+   "note": "tap with the default highlight = Cancel",
+   "from": "confirm",
+   "reached": "home-risk"
+  }
+ ],
+ "passed": true,
+ "helmConsole": [
+  "[HELM] screen splash startup 36ms img:wordmark=success/32ms",
+  "[HELM] APP_READY",
+  "[HELM] screen home-risk rebuild 23ms img:ribbon=success/20ms",
+  "[HELM] screen loading rebuild 2ms",
+  "[HELM] screen build-asset rebuild 2ms",
+  "[HELM] screen build-account rebuild 2ms",
+  "[HELM] screen build-product rebuild 1ms",
+  "[HELM] screen build-size rebuild 1ms",
+  "[HELM] screen loading rebuild 1ms",
+  "[HELM] screen loading update 3ms",
+  "[HELM] preview pb9726197d1d13958d3ea ALLOW",
+  "[HELM] screen review rebuild 16ms img:gfx=success/13ms",
+  "[HELM] screen findings rebuild 3ms",
+  "[HELM] screen findings update 3ms",
+  "[HELM] screen confirm rebuild 2ms",
+  "[HELM] screen confirm update 3ms",
+  "[HELM] user canceled",
+  "[HELM] screen home-risk rebuild 10ms img:ribbon=success/7ms"
+ ]
+}

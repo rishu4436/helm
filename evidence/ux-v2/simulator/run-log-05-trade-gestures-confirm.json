@@ -1,0 +1,122 @@
+{
+ "kind": "automated simulator run (no human participants)",
+ "simulator": "evenhub-simulator 0.9.5",
+ "flow": "05-trade-gestures-confirm.json",
+ "steps": [
+  {
+   "do": "click",
+   "expect": "home",
+   "from": "splash",
+   "reached": "home-risk"
+  },
+  {
+   "pick": "^Trade",
+   "expect": "build-asset",
+   "shot": "05-01-pick-asset",
+   "from": "home-risk",
+   "row": "Trade",
+   "index": 3,
+   "reached": "build-asset"
+  },
+  {
+   "pick": "^BTC",
+   "expect": "build-account",
+   "shot": "05-02-pick-account",
+   "from": "build-asset",
+   "row": "BTC · 59,342",
+   "index": 0,
+   "reached": "build-account"
+  },
+  {
+   "pick": "^Binance · SIM",
+   "shot": "05-03-market-direction",
+   "from": "build-account",
+   "row": "Binance · SIM · SIM · last used",
+   "index": 0,
+   "reached": "build-product"
+  },
+  {
+   "pick": "^Buy BTC",
+   "shot": "05-05-size",
+   "from": "build-product",
+   "row": "Buy BTC · spot, hold the coin",
+   "index": 0,
+   "reached": "build-size"
+  },
+  {
+   "pick": "^\\$25",
+   "expect": "review",
+   "shot": "05-05-review",
+   "from": "build-size",
+   "row": "$25 · recent",
+   "index": 0,
+   "reached": "review"
+  },
+  {
+   "pick": "^Review findings",
+   "shot": "05-06-findings",
+   "from": "review",
+   "row": "Review findings required",
+   "index": 0,
+   "reached": "findings"
+  },
+  {
+   "pick": "^I reviewed",
+   "expect": "confirm",
+   "shot": "05-07-confirm-cancel-default",
+   "from": "findings",
+   "row": "I reviewed this: continue to confirm",
+   "index": 1,
+   "reached": "confirm"
+  },
+  {
+   "select": "^Confirm",
+   "shot": "05-08-confirm-highlighted",
+   "from": "confirm",
+   "row": "Confirm BUY on Binance · SIM",
+   "index": 1
+  },
+  {
+   "do": "click",
+   "expect": "receipt",
+   "shot": "05-09-receipt-simulated",
+   "from": "confirm",
+   "reached": "receipt-cmx1d7ty300b19x926a90wl56"
+  },
+  {
+   "pick": "^Home",
+   "expect": "home",
+   "shot": "05-10-home-after",
+   "from": "receipt-cmx1d7ty300b19x926a90wl56",
+   "row": "Home",
+   "index": 0,
+   "reached": "home-risk"
+  }
+ ],
+ "passed": true,
+ "helmConsole": [
+  "[HELM] screen splash startup 34ms img:wordmark=success/29ms",
+  "[HELM] APP_READY",
+  "[HELM] screen home-risk rebuild 23ms img:ribbon=success/20ms",
+  "[HELM] screen loading rebuild 3ms",
+  "[HELM] screen build-asset rebuild 2ms",
+  "[HELM] screen build-account rebuild 2ms",
+  "[HELM] screen build-product rebuild 1ms",
+  "[HELM] screen build-size rebuild 2ms",
+  "[HELM] screen loading rebuild 2ms",
+  "[HELM] screen loading update 3ms",
+  "[HELM] preview pf42587355b9e08d0d45c ALLOW",
+  "[HELM] screen review rebuild 13ms img:gfx=success/11ms",
+  "[HELM] screen review update 2ms",
+  "[HELM] screen findings rebuild 2ms",
+  "[HELM] screen findings update 2ms",
+  "[HELM] screen confirm rebuild 2ms",
+  "[HELM] screen confirm update 2ms",
+  "[HELM] screen confirm update 2ms",
+  "[HELM] user confirmed",
+  "[HELM] screen submitting rebuild 2ms",
+  "[HELM] receipt cmx1d7ty300b19x926a90wl56 FILLED",
+  "[HELM] screen receipt-cmx1d7ty300b19x926a90wl56 rebuild 2ms",
+  "[HELM] screen home-risk rebuild 11ms img:ribbon=success/6ms"
+ ]
+}

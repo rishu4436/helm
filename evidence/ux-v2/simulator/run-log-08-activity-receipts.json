@@ -1,0 +1,121 @@
+{
+ "kind": "automated simulator run (no human participants)",
+ "simulator": "evenhub-simulator 0.9.5",
+ "flow": "08-activity-receipts.json",
+ "steps": [
+  {
+   "do": "click",
+   "expect": "home",
+   "from": "splash",
+   "reached": "home-risk"
+  },
+  {
+   "pick": "^Activity",
+   "expect": "activity",
+   "shot": "08-01-activity-current-recent",
+   "from": "home-risk",
+   "row": "Activity & Alerts · 4 now",
+   "index": 5,
+   "reached": "activity"
+  },
+  {
+   "pick": "^NOW · BTC LONG",
+   "expect": "event",
+   "shot": "08-02-current-alert",
+   "from": "activity",
+   "row": "NOW · BTC LONG on Bybit · SIM has no stop",
+   "index": 1,
+   "reached": "event-cur:unprot:cmwufai2m001q9xgxzhu0wfcx|bybit:perp:BTC-USDT:USDT"
+  },
+  {
+   "pick": "^Acknowledge",
+   "shot": "08-03-acknowledged",
+   "from": "event-cur:unprot:cmwufai2m001q9xgxzhu0wfcx|bybit:perp:BTC-USDT:USDT",
+   "row": "Acknowledge keep watching",
+   "index": 2,
+   "reached": "activity"
+  },
+  {
+   "pick": "^Last receipt",
+   "expect": "receipt",
+   "shot": "08-04-last-receipt",
+   "from": "activity",
+   "row": "Last receipt · BUY BTC · FILLED",
+   "index": 0,
+   "reached": "receipt-cmx1d9tnz00099xx43amzzfz1"
+  },
+  {
+   "pick": "^Home",
+   "expect": "home",
+   "shot": "08-05-home-alert-acknowledged",
+   "from": "receipt-cmx1d9tnz00099xx43amzzfz1",
+   "row": "Home",
+   "index": 0,
+   "reached": "home-futures"
+  },
+  {
+   "pick": "^Activity",
+   "expect": "activity",
+   "from": "home-futures",
+   "row": "Activity & Alerts · 4 now",
+   "index": 5,
+   "reached": "activity"
+  },
+  {
+   "pick": "^Receipts",
+   "expect": "receipts",
+   "shot": "08-06-receipts-list",
+   "from": "activity",
+   "row": "Receipts · orders and fills",
+   "index": 5,
+   "reached": "receipts"
+  },
+  {
+   "do": "double_click",
+   "expect": "activity",
+   "from": "receipts",
+   "reached": "activity"
+  },
+  {
+   "do": "double_click",
+   "expect": "home",
+   "from": "activity",
+   "reached": "home-futures"
+  },
+  {
+   "pick": "^Quick Deck",
+   "expect": "deck",
+   "shot": "08-07-quick-deck",
+   "from": "home-futures",
+   "row": "Quick Deck",
+   "index": 6,
+   "reached": "deck-portfolio"
+  },
+  {
+   "do": "double_click",
+   "expect": "home",
+   "from": "deck-portfolio",
+   "reached": "home-futures"
+  }
+ ],
+ "passed": true,
+ "helmConsole": [
+  "[HELM] screen splash startup 39ms img:wordmark=success/33ms",
+  "[HELM] APP_READY",
+  "[HELM] screen home-risk rebuild 22ms img:ribbon=success/19ms",
+  "[HELM] screen loading rebuild 3ms",
+  "[HELM] screen activity rebuild 2ms",
+  "[HELM] screen event-cur:unprot:cmwufai2m001q9xgxzhu0wfcx|bybit:perp:BTC-USDT:USDT rebuild 2ms",
+  "[HELM] screen loading rebuild 3ms",
+  "[HELM] screen activity rebuild 3ms",
+  "[HELM] screen receipt-cmx1d9tnz00099xx43amzzfz1 rebuild 4ms",
+  "[HELM] screen home-futures rebuild 10ms img:ribbon=success/7ms",
+  "[HELM] screen loading rebuild 2ms",
+  "[HELM] screen activity rebuild 2ms",
+  "[HELM] screen receipts rebuild 1ms",
+  "[HELM] screen activity rebuild 3ms",
+  "[HELM] screen home-futures rebuild 16ms img:ribbon=success/11ms",
+  "[HELM] screen deck-portfolio rebuild 14ms img:gfx=success/9ms",
+  "[HELM] screen home-futures rebuild 5ms img:ribbon=success/3ms"
+ ]
+}
