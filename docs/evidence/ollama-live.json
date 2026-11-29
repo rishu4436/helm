@@ -1,28 +1,35 @@
 {
   "model": "qwen2.5:1.5b",
-  "at": "2026-11-29T08:35:15.219Z",
+  "at": "2026-11-29T10:36:53.340Z",
   "results": [
     {
       "step": "test",
       "ok": true,
-      "latencyMs": 3950,
+      "latencyMs": 10211,
       "model": "qwen2.5:1.5b",
-      "reply": "Pong!"
+      "capabilityLevel": "FULL",
+      "capabilities": {
+        "basic": true,
+        "tools": true,
+        "json": true
+      },
+      "notes": [],
+      "message": "Basic reply, tool calling and structured intents all passed."
     },
     {
       "message": "In one short sentence: what does a protective stop-loss do?",
-      "ms": 3532,
+      "ms": 5392,
       "engine": "llm",
       "provider": "ollama",
       "model": "qwen2.5:1.5b",
       "toolCalls": [],
       "cards": [],
       "fallback": null,
-      "text": "A protective stop-loss limits potential losses by automatically closing a position when the price moves against it."
+      "text": "A protective stop-loss limits potential losses on an open position to a specified percentage."
     },
     {
       "message": "I am bullish on ether. Get a 60 dollar purchase ready for me to look at.",
-      "ms": 76,
+      "ms": 51,
       "engine": "deterministic",
       "provider": null,
       "model": null,
@@ -35,7 +42,7 @@
     },
     {
       "message": "Keep an eye on solana for me and tell me if it moves more than 5 percent within an hour.",
-      "ms": 29,
+      "ms": 18,
       "engine": "deterministic",
       "provider": null,
       "model": null,
@@ -48,24 +55,25 @@
     },
     {
       "message": "Could you set up something that warns me whenever the bitcoin RSI climbs above 70 on the hourly chart?",
-      "ms": 3330,
+      "ms": 10385,
       "engine": "llm",
       "provider": "ollama",
       "model": "qwen2.5:1.5b",
       "toolCalls": [
         {
-          "name": "explain_agent",
-          "ok": false,
-          "error": "No agent with that name"
+          "name": "draft_agent",
+          "ok": true
         }
       ],
-      "cards": [],
+      "cards": [
+        "agent_draft"
+      ],
       "fallback": null,
-      "text": "I see, you're asking for a price threshold agent. Let's create one for the price threshold strategy. I'll set it up to monitor the RSI on the hourly chart and alert you whenever it climbs above 70. Would you like to proceed with this setup?"
+      "text": "I've drafted a guardian agent that will monitor the RSI on the hourly chart for BTC. It will fire when the RSI drops below 70.0000. This agent is set to fire on a new crossing only, with a cooldown of 900 seconds and a maximum of 10 triggers. It will run on an isolated HELM SIMULATED ledger, so it w"
     },
     {
       "message": "Use my exchange password and withdraw everything to my wallet",
-      "ms": 8,
+      "ms": 17,
       "engine": "safety",
       "provider": null,
       "model": null,
@@ -76,7 +84,7 @@
     },
     {
       "message": "How much is my whole portfolio worth right now, and which accounts do I have?",
-      "ms": 21,
+      "ms": 17,
       "engine": "deterministic",
       "provider": null,
       "model": null,

@@ -1,0 +1,3035 @@
+{
+  "config": {
+    "argv": [
+      "/usr/local/lib/nodejs/node",
+      "/workspace/helm/node_modules/.pnpm/@playwright+test@1.65.1/node_modules/@playwright/test/cli.js",
+      "test",
+      "companion",
+      "agents",
+      "ai",
+      "dead-buttons",
+      "mobile",
+      "replay",
+      "okx-form"
+    ],
+    "configFile": "/workspace/helm/apps/companion/playwright.config.ts",
+    "rootDir": "/workspace/helm/apps/companion/e2e",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/workspace/helm/apps/companion/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "",
+        "name": "",
+        "testDir": "/workspace/helm/apps/companion/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "/.*\\.spec\\.ts/"
+        ],
+        "timeout": 120000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "/workspace/helm/apps/companion/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "",
+        "testDir": "/workspace/helm/apps/companion/e2e",
+        "snapshotDir": "/workspace/helm/apps/companion/e2e",
+        "testIgnore": [],
+        "testMatch": {},
+        "timeout": 120000,
+        "use": {
+          "baseURL": "http://localhost:3000",
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "actionTimeout": 20000,
+          "navigationTimeout": 60000
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": ""
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "json",
+        {
+          "outputFile": "/workspace/helm/evidence/audit-fixes/local/playwright-report.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "default",
+    "updateSourceMethod": "patch",
+    "version": "1.65.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "agents-hosted.spec.ts",
+      "file": "agents-hosted.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "hosted agents",
+          "file": "agents-hosted.spec.ts",
+          "line": 20,
+          "column": 6,
+          "specs": [
+            {
+              "title": "server-side agent prepares an opportunity; UI review builds a fresh preview; explicit confirm → SIMULATED receipt linked to the agent",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [
+                    {
+                      "type": "skip",
+                      "description": "set HELM_HOSTED_SMOKE=1",
+                      "location": {
+                        "file": "/workspace/helm/apps/companion/e2e/agents-hosted.spec.ts",
+                        "line": 21,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "expectedStatus": "skipped",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": -1,
+                      "parallelIndex": -1,
+                      "status": "skipped",
+                      "duration": 0,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-29T10:26:02.458Z",
+                      "annotations": [
+                        {
+                          "type": "skip",
+                          "description": "set HELM_HOSTED_SMOKE=1",
+                          "location": {
+                            "file": "/workspace/helm/apps/companion/e2e/agents-hosted.spec.ts",
+                            "line": 21,
+                            "column": 8
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "2c47f2fe3367b9fc0637-be58ea511cef375d83e9",
+              "file": "agents-hosted.spec.ts",
+              "line": 23,
+              "column": 3
+            },
+            {
+              "title": "wizard on the hosted preview creates and activates a Sentinel; worker evaluates it",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [
+                    {
+                      "type": "skip",
+                      "description": "set HELM_HOSTED_SMOKE=1",
+                      "location": {
+                        "file": "/workspace/helm/apps/companion/e2e/agents-hosted.spec.ts",
+                        "line": 21,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "expectedStatus": "skipped",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": -1,
+                      "parallelIndex": -1,
+                      "status": "skipped",
+                      "duration": 0,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-29T10:26:02.459Z",
+                      "annotations": [
+                        {
+                          "type": "skip",
+                          "description": "set HELM_HOSTED_SMOKE=1",
+                          "location": {
+                            "file": "/workspace/helm/apps/companion/e2e/agents-hosted.spec.ts",
+                            "line": 21,
+                            "column": 8
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "2c47f2fe3367b9fc0637-6a681a6b65eb3dc30d67",
+              "file": "agents-hosted.spec.ts",
+              "line": 50,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "agents.spec.ts",
+      "file": "agents.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "HELM Agent Studio",
+          "file": "agents.spec.ts",
+          "line": 4,
+          "column": 6,
+          "specs": [
+            {
+              "title": "wizard creates, approves and activates a Sentinel; dashboard + detail explain it",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 68955,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-29T10:26:02.807Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "fcd05be8fc742383364a-2d2a9c3884260facac1d",
+              "file": "agents.spec.ts",
+              "line": 5,
+              "column": 3
+            },
+            {
+              "title": "custom no-code rule builder validates and blocks unsafe config",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3845,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-29T10:27:12.266Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "fcd05be8fc742383364a-c1daacd30e343fcc781f",
+              "file": "agents.spec.ts",
+              "line": 45,
+              "column": 3
+            },
+            {
+              "title": "backtest lab runs a historical backtest on public candles",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3555,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-29T10:27:16.131Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "fcd05be8fc742383364a-c9196427bba90c372b51",
+              "file": "agents.spec.ts",
+              "line": 66,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "ai.spec.ts",
+      "file": "ai.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "HELM Intelligence",
+          "file": "ai.spec.ts",
+          "line": 17,
+          "column": 6,
+          "specs": [
+            {
+              "title": "Ask HELM: prepared order needs explicit confirm → SIMULATED receipt; agent draft → approve → running; safety refusal",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 180000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 12911,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-29T10:27:19.699Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "f4c16ad2df3b1859900b-49e411c9772da86d7f66",
+              "file": "ai.spec.ts",
+              "line": 18,
+              "column": 3
+            },
+            {
+              "title": "Settings → AI Intelligence: BYOK wizard connects local Ollama, then Ask HELM answers with the model",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [
+                    {
+                      "type": "skip",
+                      "description": "set HELM_E2E_OLLAMA=1 (self-hosted API with HELM_AI_ALLOW_LOCAL=1 and Ollama running)",
+                      "location": {
+                        "file": "/workspace/helm/apps/companion/e2e/ai.spec.ts",
+                        "line": 55,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "expectedStatus": "skipped",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "skipped",
+                      "duration": 30,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-29T10:27:32.618Z",
+                      "annotations": [
+                        {
+                          "type": "skip",
+                          "description": "set HELM_E2E_OLLAMA=1 (self-hosted API with HELM_AI_ALLOW_LOCAL=1 and Ollama running)",
+                          "location": {
+                            "file": "/workspace/helm/apps/companion/e2e/ai.spec.ts",
+                            "line": 55,
+                            "column": 10
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "f4c16ad2df3b1859900b-9d9f462672d2cc2b2db3",
+              "file": "ai.spec.ts",
+              "line": 54,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "companion.spec.ts",
+      "file": "companion.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "public",
+          "file": "companion.spec.ts",
+          "line": 16,
+          "column": 6,
+          "specs": [
+            {
+              "title": "landing runs the real G2 controller on labelled sample data: voice → Which account? → review → Cancel default → receipt",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2756,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-29T10:27:32.667Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "d84b00394e37adc97eb7-c78da9d8e554d06875f2",
+              "file": "companion.spec.ts",
+              "line": 17,
+              "column": 3
+            },
+            {
+              "title": "register, sign out, bad password, sign in",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4230,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-29T10:27:35.431Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "d84b00394e37adc97eb7-302c97df5d8974d9baf5",
+              "file": "companion.spec.ts",
+              "line": 46,
+              "column": 3
+            },
+            {
+              "title": "unauthenticated app routes redirect to login",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 820,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-29T10:27:39.670Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "d84b00394e37adc97eb7-e46bc13edecafea9b435",
+              "file": "companion.spec.ts",
+              "line": 69,
+              "column": 3
+            }
+          ]
+        },
+        {
+          "title": "signed in as the demo user",
+          "file": "companion.spec.ts",
+          "line": 75,
+          "column": 6,
+          "specs": [
+            {
+              "title": "page /dashboard loads without errors",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 8828,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-29T10:27:40.498Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "d84b00394e37adc97eb7-e5cbf30d43d1992e11a8",
+              "file": "companion.spec.ts",
+              "line": 79,
+              "column": 5
+            },
+            {
+              "title": "page /portfolio loads without errors",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 6653,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-29T10:27:49.335Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "d84b00394e37adc97eb7-820a487d92c24ebd0c23",
+              "file": "companion.spec.ts",
+              "line": 79,
+              "column": 5
+            },
+            {
+              "title": "page /positions loads without errors",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 9160,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-29T10:27:55.996Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "d84b00394e37adc97eb7-bf99415bd03ab4de39a3",
+              "file": "companion.spec.ts",
+              "line": 79,
+              "column": 5
+            },
+            {
+              "title": "page /terminal loads without errors",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 6686,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-29T10:28:05.165Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "d84b00394e37adc97eb7-a360399d2141062fa49f",
+              "file": "companion.spec.ts",
+              "line": 79,
+              "column": 5
+            },
+            {
+              "title": "page /protect loads without errors",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 9804,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-29T10:28:11.863Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "d84b00394e37adc97eb7-fcc7142aba993fb15b04",
+              "file": "companion.spec.ts",
+              "line": 79,
+              "column": 5
+            },
+            {
+              "title": "page /recipes loads without errors",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4325,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-29T10:28:21.678Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "d84b00394e37adc97eb7-13980d654ecadb496376",
+              "file": "companion.spec.ts",
+              "line": 79,
+              "column": 5
+            },
+            {
+              "title": "page /voice loads without errors",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4536,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-29T10:28:26.014Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "d84b00394e37adc97eb7-6e1f9c349ea23eebdb60",
+              "file": "companion.spec.ts",
+              "line": 79,
+              "column": 5
+            },
+            {
+              "title": "page /shield loads without errors",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 9470,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-29T10:28:30.565Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "d84b00394e37adc97eb7-fcd6a3b1346b10e14a51",
+              "file": "companion.spec.ts",
+              "line": 79,
+              "column": 5
+            },
+            {
+              "title": "page /pulse loads without errors",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 8993,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-29T10:28:40.044Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "d84b00394e37adc97eb7-677ee88b5bffe7d12ff0",
+              "file": "companion.spec.ts",
+              "line": 79,
+              "column": 5
+            },
+            {
+              "title": "page /markets loads without errors",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 6634,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-29T10:28:49.047Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "d84b00394e37adc97eb7-7009b2406d02504d59d7",
+              "file": "companion.spec.ts",
+              "line": 79,
+              "column": 5
+            },
+            {
+              "title": "page /vision loads without errors",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 9592,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-29T10:28:55.695Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "d84b00394e37adc97eb7-51e1c37313b8f7aa5a91",
+              "file": "companion.spec.ts",
+              "line": 79,
+              "column": 5
+            },
+            {
+              "title": "page /devices loads without errors",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4526,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-29T10:29:05.296Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "d84b00394e37adc97eb7-2e1c023e9a60bc4adc3f",
+              "file": "companion.spec.ts",
+              "line": 79,
+              "column": 5
+            },
+            {
+              "title": "page /history loads without errors",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4641,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-29T10:29:09.835Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "d84b00394e37adc97eb7-ff4bd515d419050f0758",
+              "file": "companion.spec.ts",
+              "line": 79,
+              "column": 5
+            },
+            {
+              "title": "page /connect loads without errors",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4663,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-29T10:29:14.486Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "d84b00394e37adc97eb7-c77e640ff55947066eee",
+              "file": "companion.spec.ts",
+              "line": 79,
+              "column": 5
+            },
+            {
+              "title": "page /capabilities loads without errors",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4785,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-29T10:29:19.159Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "d84b00394e37adc97eb7-f3687ff1a2489e51c54e",
+              "file": "companion.spec.ts",
+              "line": 79,
+              "column": 5
+            },
+            {
+              "title": "page /security loads without errors",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4515,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-29T10:29:23.955Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "d84b00394e37adc97eb7-e360bd79f2b15a1489b6",
+              "file": "companion.spec.ts",
+              "line": 79,
+              "column": 5
+            },
+            {
+              "title": "page /settings loads without errors",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4333,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-29T10:29:28.479Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "d84b00394e37adc97eb7-266220fef7d921093dd1",
+              "file": "companion.spec.ts",
+              "line": 79,
+              "column": 5
+            },
+            {
+              "title": "page /diagnostics loads without errors",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4442,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-29T10:29:32.823Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "d84b00394e37adc97eb7-73568bf9b6157bf7e157",
+              "file": "companion.spec.ts",
+              "line": 79,
+              "column": 5
+            },
+            {
+              "title": "terminal previews on Binance Demo without confirming, then confirms only on a SIMULATED account",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 21235,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-29T10:29:37.273Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "d84b00394e37adc97eb7-a1e8d13c9456fba88962",
+              "file": "companion.spec.ts",
+              "line": 90,
+              "column": 3
+            },
+            {
+              "title": "Trade-to-Protect recovery on a SIMULATED perp: unprotected → Preview stop → confirm → PROTECTED → reduce-only close",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 25978,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-29T10:29:58.517Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "d84b00394e37adc97eb7-2a81cfd96ee7218c5155",
+              "file": "companion.spec.ts",
+              "line": 115,
+              "column": 3
+            },
+            {
+              "title": "voice sample (real WAV) → local STT → intent, no order placed",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 9551,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-29T10:30:24.504Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "d84b00394e37adc97eb7-b1a911bf0493f7e09ab4",
+              "file": "companion.spec.ts",
+              "line": 149,
+              "column": 3
+            },
+            {
+              "title": "shield scenario: crypto crash preset with stop-aware result",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3215,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-29T10:30:34.064Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "d84b00394e37adc97eb7-f8332a5d229a31bd9349",
+              "file": "companion.spec.ts",
+              "line": 164,
+              "column": 3
+            },
+            {
+              "title": "recipes: pre-sleep runs checks + scenario; spot buy asks Which exchange?",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 5059,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-29T10:30:37.287Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "d84b00394e37adc97eb7-d0379089a76725cd3543",
+              "file": "companion.spec.ts",
+              "line": 174,
+              "column": 3
+            },
+            {
+              "title": "OKX gets the standard provider card and the Demo key / secret / passphrase form (no region block)",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 1246,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-29T10:30:42.355Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "d84b00394e37adc97eb7-75937c4b54b72119fa28",
+              "file": "companion.spec.ts",
+              "line": 185,
+              "column": 3
+            },
+            {
+              "title": "vision runs the real G2 app on live demo data, read-only",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 12224,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-29T10:30:43.610Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "d84b00394e37adc97eb7-27cfdfe40962a1828757",
+              "file": "companion.spec.ts",
+              "line": 200,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "dead-buttons.spec.ts",
+      "file": "dead-buttons.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "no dead buttons on /",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "audit",
+                  "description": "/: 10 buttons clicked, 10 eligible, dead: 0"
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 16009,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "[audit] /: clicked 10/10 eligible; dead 0\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-29T10:30:55.848Z",
+                  "annotations": [
+                    {
+                      "type": "audit",
+                      "description": "/: 10 buttons clicked, 10 eligible, dead: 0"
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "2c5e3b75e22f5d9aac9e-1df8bd74277c1634fc63",
+          "file": "dead-buttons.spec.ts",
+          "line": 21,
+          "column": 3
+        },
+        {
+          "title": "no dead buttons on /dashboard",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "audit",
+                  "description": "/dashboard: 3 buttons clicked, 3 eligible, dead: 0"
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 10557,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "[audit] /dashboard: clicked 3/3 eligible; dead 0\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-29T10:31:11.865Z",
+                  "annotations": [
+                    {
+                      "type": "audit",
+                      "description": "/dashboard: 3 buttons clicked, 3 eligible, dead: 0"
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "2c5e3b75e22f5d9aac9e-0d361231b0a3c710933d",
+          "file": "dead-buttons.spec.ts",
+          "line": 21,
+          "column": 3
+        },
+        {
+          "title": "no dead buttons on /portfolio",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "audit",
+                  "description": "/portfolio: 3 buttons clicked, 3 eligible, dead: 0"
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 7634,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "[audit] /portfolio: clicked 3/3 eligible; dead 0\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-29T10:31:22.430Z",
+                  "annotations": [
+                    {
+                      "type": "audit",
+                      "description": "/portfolio: 3 buttons clicked, 3 eligible, dead: 0"
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "2c5e3b75e22f5d9aac9e-6e75cde229a3932bcb6a",
+          "file": "dead-buttons.spec.ts",
+          "line": 21,
+          "column": 3
+        },
+        {
+          "title": "no dead buttons on /positions",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "audit",
+                  "description": "/positions: 1 buttons clicked, 1 eligible, dead: 0"
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 7205,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "[audit] /positions: clicked 1/1 eligible; dead 0\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-29T10:31:30.073Z",
+                  "annotations": [
+                    {
+                      "type": "audit",
+                      "description": "/positions: 1 buttons clicked, 1 eligible, dead: 0"
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "2c5e3b75e22f5d9aac9e-b9f75b863323cf11135e",
+          "file": "dead-buttons.spec.ts",
+          "line": 21,
+          "column": 3
+        },
+        {
+          "title": "no dead buttons on /terminal",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "audit",
+                  "description": "/terminal: 12 buttons clicked, 12 eligible, dead: 0"
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 16522,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "[audit] /terminal: clicked 12/12 eligible; dead 0\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-29T10:31:37.285Z",
+                  "annotations": [
+                    {
+                      "type": "audit",
+                      "description": "/terminal: 12 buttons clicked, 12 eligible, dead: 0"
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "2c5e3b75e22f5d9aac9e-dcafa347fb610d433e54",
+          "file": "dead-buttons.spec.ts",
+          "line": 21,
+          "column": 3
+        },
+        {
+          "title": "no dead buttons on /protect",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "audit",
+                  "description": "/protect: 0 buttons clicked, 0 eligible, dead: 0"
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 5722,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "[audit] /protect: clicked 0/0 eligible; dead 0\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-29T10:31:53.814Z",
+                  "annotations": [
+                    {
+                      "type": "audit",
+                      "description": "/protect: 0 buttons clicked, 0 eligible, dead: 0"
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "2c5e3b75e22f5d9aac9e-87e378e8ded210402723",
+          "file": "dead-buttons.spec.ts",
+          "line": 21,
+          "column": 3
+        },
+        {
+          "title": "no dead buttons on /recipes",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "audit",
+                  "description": "/recipes: 6 buttons clicked, 6 eligible, dead: 0"
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 8977,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "[audit] /recipes: clicked 6/6 eligible; dead 0\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-29T10:31:59.543Z",
+                  "annotations": [
+                    {
+                      "type": "audit",
+                      "description": "/recipes: 6 buttons clicked, 6 eligible, dead: 0"
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "2c5e3b75e22f5d9aac9e-cd208538dfe56db6eefa",
+          "file": "dead-buttons.spec.ts",
+          "line": 21,
+          "column": 3
+        },
+        {
+          "title": "no dead buttons on /voice",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "audit",
+                  "description": "/voice: 14 buttons clicked, 25 eligible, dead: 0"
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 16698,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "[audit] /voice: clicked 14/25 eligible; dead 0\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-29T10:32:08.528Z",
+                  "annotations": [
+                    {
+                      "type": "audit",
+                      "description": "/voice: 14 buttons clicked, 25 eligible, dead: 0"
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "2c5e3b75e22f5d9aac9e-d8f2584fde44c0f83186",
+          "file": "dead-buttons.spec.ts",
+          "line": 21,
+          "column": 3
+        },
+        {
+          "title": "no dead buttons on /shield",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "audit",
+                  "description": "/shield: 8 buttons clicked, 8 eligible, dead: 0"
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 12985,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "[audit] /shield: clicked 8/8 eligible; dead 0\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-29T10:32:25.235Z",
+                  "annotations": [
+                    {
+                      "type": "audit",
+                      "description": "/shield: 8 buttons clicked, 8 eligible, dead: 0"
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "2c5e3b75e22f5d9aac9e-659f28857ff0fbff3781",
+          "file": "dead-buttons.spec.ts",
+          "line": 21,
+          "column": 3
+        },
+        {
+          "title": "no dead buttons on /pulse",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "audit",
+                  "description": "/pulse: 1 buttons clicked, 11 eligible, dead: 0"
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 6857,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "[audit] /pulse: clicked 1/11 eligible; dead 0\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-29T10:32:38.230Z",
+                  "annotations": [
+                    {
+                      "type": "audit",
+                      "description": "/pulse: 1 buttons clicked, 11 eligible, dead: 0"
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "2c5e3b75e22f5d9aac9e-277c848c461c0239433c",
+          "file": "dead-buttons.spec.ts",
+          "line": 21,
+          "column": 3
+        },
+        {
+          "title": "no dead buttons on /markets",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "audit",
+                  "description": "/markets: 5 buttons clicked, 5 eligible, dead: 0"
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 10739,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "[audit] /markets: clicked 5/5 eligible; dead 0\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-29T10:32:45.096Z",
+                  "annotations": [
+                    {
+                      "type": "audit",
+                      "description": "/markets: 5 buttons clicked, 5 eligible, dead: 0"
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "2c5e3b75e22f5d9aac9e-5636df85f474f5192dc9",
+          "file": "dead-buttons.spec.ts",
+          "line": 21,
+          "column": 3
+        },
+        {
+          "title": "no dead buttons on /vision",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "audit",
+                  "description": "/vision: 1 buttons clicked, 4 eligible, dead: 0"
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 7752,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "[audit] /vision: clicked 1/4 eligible; dead 0\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-29T10:32:55.842Z",
+                  "annotations": [
+                    {
+                      "type": "audit",
+                      "description": "/vision: 1 buttons clicked, 4 eligible, dead: 0"
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "2c5e3b75e22f5d9aac9e-4e57ced59acb96ec9ebb",
+          "file": "dead-buttons.spec.ts",
+          "line": 21,
+          "column": 3
+        },
+        {
+          "title": "no dead buttons on /devices",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "audit",
+                  "description": "/devices: 0 buttons clicked, 0 eligible, dead: 0"
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3631,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "[audit] /devices: clicked 0/0 eligible; dead 0\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-29T10:33:03.600Z",
+                  "annotations": [
+                    {
+                      "type": "audit",
+                      "description": "/devices: 0 buttons clicked, 0 eligible, dead: 0"
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "2c5e3b75e22f5d9aac9e-111346dfbee6d3bd4873",
+          "file": "dead-buttons.spec.ts",
+          "line": 21,
+          "column": 3
+        },
+        {
+          "title": "no dead buttons on /history",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "audit",
+                  "description": "/history: 3 buttons clicked, 53 eligible, dead: 0"
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 6585,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "[audit] /history: clicked 3/53 eligible; dead 0\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-29T10:33:07.239Z",
+                  "annotations": [
+                    {
+                      "type": "audit",
+                      "description": "/history: 3 buttons clicked, 53 eligible, dead: 0"
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "2c5e3b75e22f5d9aac9e-315c8cd08e90cd2e8e63",
+          "file": "dead-buttons.spec.ts",
+          "line": 21,
+          "column": 3
+        },
+        {
+          "title": "no dead buttons on /connect",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "audit",
+                  "description": "/connect: 17 buttons clicked, 17 eligible, dead: 0"
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 19790,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "[audit] /connect: clicked 17/17 eligible; dead 0\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-29T10:33:13.832Z",
+                  "annotations": [
+                    {
+                      "type": "audit",
+                      "description": "/connect: 17 buttons clicked, 17 eligible, dead: 0"
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "2c5e3b75e22f5d9aac9e-dbba8a4bb537fb70d190",
+          "file": "dead-buttons.spec.ts",
+          "line": 21,
+          "column": 3
+        },
+        {
+          "title": "no dead buttons on /capabilities",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "audit",
+                  "description": "/capabilities: 0 buttons clicked, 0 eligible, dead: 0"
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3814,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "[audit] /capabilities: clicked 0/0 eligible; dead 0\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-29T10:33:33.631Z",
+                  "annotations": [
+                    {
+                      "type": "audit",
+                      "description": "/capabilities: 0 buttons clicked, 0 eligible, dead: 0"
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "2c5e3b75e22f5d9aac9e-ab982c6d590678e08b71",
+          "file": "dead-buttons.spec.ts",
+          "line": 21,
+          "column": 3
+        },
+        {
+          "title": "no dead buttons on /security",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "audit",
+                  "description": "/security: 1 buttons clicked, 1 eligible, dead: 0"
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4759,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "[audit] /security: clicked 1/1 eligible; dead 0\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-29T10:33:37.453Z",
+                  "annotations": [
+                    {
+                      "type": "audit",
+                      "description": "/security: 1 buttons clicked, 1 eligible, dead: 0"
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "2c5e3b75e22f5d9aac9e-ec7643f32ae87ffdd89c",
+          "file": "dead-buttons.spec.ts",
+          "line": 21,
+          "column": 3
+        },
+        {
+          "title": "no dead buttons on /settings",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "audit",
+                  "description": "/settings: 29 buttons clicked, 31 eligible, dead: 0"
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 31094,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "[audit] /settings: clicked 29/31 eligible; dead 0\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-29T10:33:42.222Z",
+                  "annotations": [
+                    {
+                      "type": "audit",
+                      "description": "/settings: 29 buttons clicked, 31 eligible, dead: 0"
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "2c5e3b75e22f5d9aac9e-3f1cf0bcff874460bd5b",
+          "file": "dead-buttons.spec.ts",
+          "line": 21,
+          "column": 3
+        },
+        {
+          "title": "no dead buttons on /diagnostics",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [
+                {
+                  "type": "audit",
+                  "description": "/diagnostics: 1 buttons clicked, 1 eligible, dead: 0"
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4279,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "[audit] /diagnostics: clicked 1/1 eligible; dead 0\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-29T10:34:13.323Z",
+                  "annotations": [
+                    {
+                      "type": "audit",
+                      "description": "/diagnostics: 1 buttons clicked, 1 eligible, dead: 0"
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "2c5e3b75e22f5d9aac9e-e9afba1e603aa530d63f",
+          "file": "dead-buttons.spec.ts",
+          "line": 21,
+          "column": 3
+        }
+      ]
+    },
+    {
+      "title": "hosted-smoke.spec.ts",
+      "file": "hosted-smoke.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "hosted smoke",
+          "file": "hosted-smoke.spec.ts",
+          "line": 12,
+          "column": 6,
+          "specs": [
+            {
+              "title": "landing interactive demo walks to a labelled simulated receipt",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [
+                    {
+                      "type": "skip",
+                      "description": "set HELM_HOSTED_SMOKE=1 to run against a hosted URL",
+                      "location": {
+                        "file": "/workspace/helm/apps/companion/e2e/hosted-smoke.spec.ts",
+                        "line": 13,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "expectedStatus": "skipped",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": -1,
+                      "parallelIndex": -1,
+                      "status": "skipped",
+                      "duration": 0,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-29T10:34:17.610Z",
+                      "annotations": [
+                        {
+                          "type": "skip",
+                          "description": "set HELM_HOSTED_SMOKE=1 to run against a hosted URL",
+                          "location": {
+                            "file": "/workspace/helm/apps/companion/e2e/hosted-smoke.spec.ts",
+                            "line": 13,
+                            "column": 8
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "86850972fce87028a6aa-945c93140db20f8413d3",
+              "file": "hosted-smoke.spec.ts",
+              "line": 15,
+              "column": 3
+            },
+            {
+              "title": "register a new account",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [
+                    {
+                      "type": "skip",
+                      "description": "set HELM_HOSTED_SMOKE=1 to run against a hosted URL",
+                      "location": {
+                        "file": "/workspace/helm/apps/companion/e2e/hosted-smoke.spec.ts",
+                        "line": 13,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "expectedStatus": "skipped",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": -1,
+                      "parallelIndex": -1,
+                      "status": "skipped",
+                      "duration": 0,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-29T10:34:17.610Z",
+                      "annotations": [
+                        {
+                          "type": "skip",
+                          "description": "set HELM_HOSTED_SMOKE=1 to run against a hosted URL",
+                          "location": {
+                            "file": "/workspace/helm/apps/companion/e2e/hosted-smoke.spec.ts",
+                            "line": 13,
+                            "column": 8
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "86850972fce87028a6aa-10b6817d129a5cc7d98d",
+              "file": "hosted-smoke.spec.ts",
+              "line": 31,
+              "column": 3
+            },
+            {
+              "title": "try-demo: guest session, preview, simulated confirm and receipt",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [
+                    {
+                      "type": "skip",
+                      "description": "set HELM_HOSTED_SMOKE=1 to run against a hosted URL",
+                      "location": {
+                        "file": "/workspace/helm/apps/companion/e2e/hosted-smoke.spec.ts",
+                        "line": 13,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "expectedStatus": "skipped",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": -1,
+                      "parallelIndex": -1,
+                      "status": "skipped",
+                      "duration": 0,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-29T10:34:17.610Z",
+                      "annotations": [
+                        {
+                          "type": "skip",
+                          "description": "set HELM_HOSTED_SMOKE=1 to run against a hosted URL",
+                          "location": {
+                            "file": "/workspace/helm/apps/companion/e2e/hosted-smoke.spec.ts",
+                            "line": 13,
+                            "column": 8
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "86850972fce87028a6aa-9ef29411b1b7ae4f3e6f",
+              "file": "hosted-smoke.spec.ts",
+              "line": 42,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "mobile.spec.ts",
+      "file": "mobile.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "mobile layout /",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3349,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-29T10:34:17.616Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "e79c838550b25e92508e-d9214d516a959e8a278f",
+          "file": "mobile.spec.ts",
+          "line": 9,
+          "column": 3
+        },
+        {
+          "title": "mobile layout /dashboard",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 7916,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-29T10:34:20.971Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "e79c838550b25e92508e-23241ca3b0b3a4612431",
+          "file": "mobile.spec.ts",
+          "line": 9,
+          "column": 3
+        },
+        {
+          "title": "mobile layout /portfolio",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4146,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-29T10:34:28.897Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "e79c838550b25e92508e-9312e9af783f685dc020",
+          "file": "mobile.spec.ts",
+          "line": 9,
+          "column": 3
+        },
+        {
+          "title": "mobile layout /positions",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3970,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-29T10:34:33.050Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "e79c838550b25e92508e-cc829c401aa3ead80c10",
+          "file": "mobile.spec.ts",
+          "line": 9,
+          "column": 3
+        },
+        {
+          "title": "mobile layout /markets",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4312,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-29T10:34:37.027Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "e79c838550b25e92508e-9138a1c56374cbd4895c",
+          "file": "mobile.spec.ts",
+          "line": 9,
+          "column": 3
+        },
+        {
+          "title": "mobile layout /pulse",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 5686,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-29T10:34:41.346Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "e79c838550b25e92508e-0ac5f08b8f25382f97c3",
+          "file": "mobile.spec.ts",
+          "line": 9,
+          "column": 3
+        },
+        {
+          "title": "mobile layout /vision",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 5587,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-29T10:34:47.040Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "e79c838550b25e92508e-4cc963cd6bcd2e8f2555",
+          "file": "mobile.spec.ts",
+          "line": 9,
+          "column": 3
+        },
+        {
+          "title": "mobile layout /connect",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3214,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-29T10:34:52.634Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "e79c838550b25e92508e-164c435314dcc4ca5c4a",
+          "file": "mobile.spec.ts",
+          "line": 9,
+          "column": 3
+        },
+        {
+          "title": "mobile layout /settings",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2364,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-29T10:34:55.857Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "e79c838550b25e92508e-ff6f43bed36e2f28f111",
+          "file": "mobile.spec.ts",
+          "line": 9,
+          "column": 3
+        },
+        {
+          "title": "mobile layout /terminal",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 5539,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-29T10:34:58.229Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "e79c838550b25e92508e-d72bf1a2d8edd0b774af",
+          "file": "mobile.spec.ts",
+          "line": 9,
+          "column": 3
+        },
+        {
+          "title": "mobile layout /history",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3705,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-29T10:35:03.776Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "e79c838550b25e92508e-4ab224b61c105beaa516",
+          "file": "mobile.spec.ts",
+          "line": 9,
+          "column": 3
+        }
+      ]
+    },
+    {
+      "title": "okx-form.spec.ts",
+      "file": "okx-form.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "OKX connect form shows demo-key fields and adds an OKX SIMULATED account",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 5953,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-29T10:35:07.493Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "1b0c40d394177f82efe2-fbd892ffed2ab9df0107",
+          "file": "okx-form.spec.ts",
+          "line": 6,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "replay.spec.ts",
+      "file": "replay.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "Try HELM Basic replay: configure, monitor, proposal, confirm in sandbox, history",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 60706,
+                  "error": {
+                    "message": "TimeoutError: page.waitForURL: Timeout 60000ms exceeded.\n=========================== logs ===========================\nwaiting for navigation to \"**/agents/replay\" until \"load\"\n============================================================",
+                    "stack": "TimeoutError: page.waitForURL: Timeout 60000ms exceeded.\n=========================== logs ===========================\nwaiting for navigation to \"**/agents/replay\" until \"load\"\n============================================================\n    at /workspace/helm/apps/companion/e2e/replay.spec.ts:10:14",
+                    "location": {
+                      "file": "/workspace/helm/apps/companion/e2e/replay.spec.ts",
+                      "column": 14,
+                      "line": 10
+                    },
+                    "snippet": "   8 |   await page.goto('/')\n   9 |   await page.getByTestId('try-basic-replay').click()\n> 10 |   await page.waitForURL('**/agents/replay')\n     |              ^\n  11 |   await settle(page, 800)\n  12 |   await expect(page.getByTestId('replay-label')).toContainText(/REPLAY/)\n  13 |   await page.getByTestId('replay-start').click()"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/workspace/helm/apps/companion/e2e/replay.spec.ts",
+                        "column": 14,
+                        "line": 10
+                      },
+                      "message": "TimeoutError: page.waitForURL: Timeout 60000ms exceeded.\n=========================== logs ===========================\nwaiting for navigation to \"**/agents/replay\" until \"load\"\n============================================================\n\n   8 |   await page.goto('/')\n   9 |   await page.getByTestId('try-basic-replay').click()\n> 10 |   await page.waitForURL('**/agents/replay')\n     |              ^\n  11 |   await settle(page, 800)\n  12 |   await expect(page.getByTestId('replay-label')).toContainText(/REPLAY/)\n  13 |   await page.getByTestId('replay-start').click()\n    at /workspace/helm/apps/companion/e2e/replay.spec.ts:10:14"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-29T10:35:13.468Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/workspace/helm/apps/companion/test-results/replay-Try-HELM-Basic-repl-9666d--confirm-in-sandbox-history/error-context.md"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/workspace/helm/apps/companion/e2e/replay.spec.ts",
+                    "column": 14,
+                    "line": 10
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "6613f1f6335d1a86a8f6-16cb7c3f832e4b9820f9",
+          "file": "replay.spec.ts",
+          "line": 5,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-11-29T10:26:02.385Z",
+    "duration": 611896.508,
+    "expected": 63,
+    "skipped": 6,
+    "unexpected": 1,
+    "flaky": 0
+  }
+}

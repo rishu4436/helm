@@ -16,3 +16,4 @@ evidence/tmp/
 *.tsbuildinfo
 apps/companion/test-results/
 apps/glasses/dist-preview/
+evidence/audit-fixes/*.png
