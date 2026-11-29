@@ -12,7 +12,7 @@
       "whitelist": [
         "http://localhost:4000",
         "http://127.0.0.1:4000",
-        "https://helm-api-ux2-preview.onrender.com"
+        "https://helm-api-agents-preview.onrender.com"
       ]
     },
     {
