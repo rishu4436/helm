@@ -14,6 +14,7 @@ import { uxRoutes } from './routes/ux'
 import { recipeRoutes } from './routes/recipes'
 import { insightRoutes } from './routes/insights'
 import { agentRoutes } from './routes/agents'
+import { aiRoutes } from './routes/ai'
 import { MarketDataService } from './agents/market-data'
 import { setMarketFetch } from './engine/market'
 import type { FetchLike } from '@helm/connectors'
@@ -31,13 +32,15 @@ export interface AppDeps {
   marketFetch?: FetchLike
   /** Shared agent market-data engine (tests may inject one with a fake clock). */
   marketData?: MarketDataService
+  /** AI provider fetch override (tests: mocked LLM endpoints). */
+  aiFetch?: typeof fetch
 }
 
 declare module 'fastify' { interface FastifyInstance { helmCtx: AppCtx } }
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   assertLiveTradingDisabled() // refuse to boot with live trading enabled
-  const app = Fastify({ logger: deps.logger ? { redact: ['req.headers.authorization', 'req.body.credentials', 'req.body.password'] } : false, bodyLimit: 64 * 1024 })
+  const app = Fastify({ logger: deps.logger ? { redact: ['req.headers.authorization', 'req.body.credentials', 'req.body.password', 'req.body.apiKey'] } : false, bodyLimit: 64 * 1024 })
   await app.register(cors, { origin: deps.corsOrigins ?? defaultCorsOrigins(), credentials: false, methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'] })
   await app.register(rateLimit, { max: deps.rateLimitMax ?? 120, timeWindow: '1 minute' })
 
@@ -56,7 +59,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   if (deps.marketFetch) setMarketFetch(deps.marketFetch)
   const scale = deps.rateLimitScale ?? 1
-  const ctx: AppCtx = { prisma: deps.prisma, key: deps.credentialKey, adapters: deps.adapterFactory ?? makeAdapterFactory(), md: deps.marketData ?? new MarketDataService(deps.marketFetch, deps.prisma), rl: (max: number, timeWindow = '1 minute') => ({ rateLimit: { max: max * scale, timeWindow } }) }
+  const ctx: AppCtx = { prisma: deps.prisma, key: deps.credentialKey, adapters: deps.adapterFactory ?? makeAdapterFactory(), md: deps.marketData ?? new MarketDataService(deps.marketFetch, deps.prisma), aiFetch: deps.aiFetch, rl: (max: number, timeWindow = '1 minute') => ({ rateLimit: { max: max * scale, timeWindow } }) }
   await app.register(metaRoutes(ctx))
   await app.register(authRoutes(ctx))
   await app.register(pairingRoutes(ctx))
@@ -66,11 +69,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(recipeRoutes(ctx))
   await app.register(insightRoutes(ctx))
   await app.register(agentRoutes(ctx))
+  await app.register(aiRoutes(ctx))
   app.decorate('helmCtx', ctx)
   return app
 }
 
-export type AppCtx = { prisma: PrismaClient; key: Buffer; adapters: AdapterFactory; md: MarketDataService; rl: (max: number, timeWindow?: string) => { rateLimit: { max: number; timeWindow: string } } }
+export type AppCtx = { prisma: PrismaClient; key: Buffer; adapters: AdapterFactory; md: MarketDataService; aiFetch?: typeof fetch; rl: (max: number, timeWindow?: string) => { rateLimit: { max: number; timeWindow: string } } }
 
 const LOCAL_ORIGINS = ['http://localhost:3000', 'http://127.0.0.1:3000', 'http://localhost:5173', 'http://127.0.0.1:5173']
 

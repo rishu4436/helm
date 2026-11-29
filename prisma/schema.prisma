@@ -81,6 +81,8 @@ model User {
   notificationChannels NotificationChannel[]
   notificationDeliveries NotificationDelivery[]
   notificationPreference NotificationPreference?
+  aiConfigs          AiProviderConfig[]
+  aiConversations    AiConversation[]
 }
 
 /// UX 2.0 per-user presentation preferences (mode, home layout, deck, privacy, watchlist). Never trading limits.
@@ -754,4 +756,80 @@ model SystemControl {
   key       String   @id
   value     Json
   updatedAt DateTime @updatedAt
+}
+
+// ---------------- HELM Intelligence (BYOK) ----------------
+/// A user's own AI provider connection. The API key is sealed (AES-256-GCM, AAD ai:<userId>:<configId>) and never returned.
+model AiProviderConfig {
+  id                String    @id @default(cuid())
+  userId            String
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider          String
+  label             String
+  baseUrl           String?
+  model             String
+  sealedKey         Json?
+  keyHint           String?
+  isDefault         Boolean   @default(false)
+  enabled           Boolean   @default(true)
+  sttEnabled        Boolean   @default(false)
+  status            String    @default("UNTESTED")
+  lastTestAt        DateTime?
+  lastError         String?
+  dailyRequestLimit Int       @default(200)
+  dailyTokenLimit   Int       @default(200000)
+  maxTokensPerReply Int       @default(600)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  revokedAt         DateTime?
+  usage             AiUsage[]
+
+  @@index([userId, revokedAt])
+}
+
+model AiConversation {
+  id        String      @id @default(cuid())
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel   String      @default("web")
+  title     String      @default("Conversation")
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  messages  AiMessage[]
+
+  @@index([userId, updatedAt])
+}
+
+model AiMessage {
+  id             String         @id @default(cuid())
+  conversationId String
+  conversation   AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  userId         String
+  role           String
+  content        String
+  intent         Json?
+  cards          Json?
+  engine         String         @default("deterministic")
+  provider       String?
+  model          String?
+  inputTokens    Int            @default(0)
+  outputTokens   Int            @default(0)
+  fallback       String?
+  at             DateTime       @default(now())
+
+  @@index([conversationId, at])
+}
+
+model AiUsage {
+  id           String           @id @default(cuid())
+  userId       String
+  configId     String
+  config       AiProviderConfig @relation(fields: [configId], references: [id], onDelete: Cascade)
+  day          String
+  requests     Int              @default(0)
+  inputTokens  Int              @default(0)
+  outputTokens Int              @default(0)
+  failures     Int              @default(0)
+
+  @@unique([userId, configId, day])
 }

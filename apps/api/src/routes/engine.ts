@@ -6,6 +6,7 @@ import { RiskPolicySchema, compass, scenario } from '@helm/risk-engine'
 import { rank, type PulseEventInput } from '@helm/pulse'
 import { toJsonSafe } from '@helm/portfolio'
 import { parseIntent, resolveAccount, sttFromEnv, type ResolvableAccount } from '@helm/voice-engine'
+import { userStt } from '../ai/service'
 import { resolveContextual, type VCtx } from '@helm/voice-engine/context'
 import { requireUser, requireUserOrDevice } from '../auth'
 import { audit } from '../audit'
@@ -154,7 +155,7 @@ export const engineRoutes = (ctx: AppCtx): FastifyPluginAsync => async app => {
     const b = z.object({ transcript: z.string().max(500).optional(), audioBase64: z.string().max(4_000_000).optional(), sampleRate: z.number().int().optional(), context: VContext.optional() }).refine(x => x.transcript || x.audioBase64).parse(req.body)
     let transcript = b.transcript ?? '', sttProvider = 'typed', sttLabel: string | null = null, confidence: number | null = null
     if (!b.transcript) {
-      const stt = sttFromEnv()
+      const stt = (await userStt({ prisma, key: ctx.key, adapters: ctx.adapters }, req.userId!)) ?? sttFromEnv()
       if (!stt) throw Object.assign(new Error('No speech-to-text provider configured'), { statusCode: 422 })
       const t = await stt.transcribe(Buffer.from(b.audioBase64!, 'base64'), { sampleRate: b.sampleRate ?? 16000 })
       transcript = t.text; sttProvider = t.provider; sttLabel = t.label ?? null; confidence = t.confidence
