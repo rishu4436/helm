@@ -77,6 +77,11 @@ export function deterministicIntent(text: string): HelmIntent | null {
     const level = money(lvl[2]!)
     if (Number.isFinite(level) && level > 0) return { type: 'CREATE_AGENT', spec: { name: `${a} ${above ? 'above' : 'below'} ${lvl[2]!.trim()}`, category: 'sentinel', templateId: 'price_threshold', params: { level, direction: above ? 1 : -1 }, asset: a, product: 'spot', timeframe: '5m', mode: 'monitor' } }
   }
+  const mv = t.match(/\b(?:moves?|jumps?|drops?|swings?|changes?|pumps?|dumps?)\s+(?:more than|over|by|at least)?\s*(\d+(?:\.\d+)?)\s?(?:%|percent)/)
+  if (mv && a && /\b(alert|notify|tell|ping|warn|watch|eye)\b/.test(t)) {
+    const day = /\b(day|24 ?h)/.test(t)
+    return { type: 'CREATE_AGENT', spec: { name: `${a} ±${mv[1]}% ${day ? '24h' : '1h'}`, category: 'sentinel', templateId: 'pct_move', params: { pct: Number(mv[1]), bars: day ? 24 : 4 }, asset: a, product: 'spot', timeframe: day ? '1h' : '15m', mode: 'monitor' } }
+  }
   const rsi = t.match(/\brsi\b.*?\b(below|under)\s+(\d{1,2})\b/)
   if (rsi && a && /\b(agent|alert|notify|watch|when|if)\b/.test(t)) {
     const prep = /\b(buy|prepare|propose)\b/.test(t)

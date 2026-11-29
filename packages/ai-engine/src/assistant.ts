@@ -3,7 +3,7 @@
  * There is deliberately no tool that confirms an order, activates an agent, changes limits or moves funds:
  * those always require the user's own tap on a fresh preview / approval card in the HELM UI.
  */
-import { buildFromTemplate, templateById } from '@helm/agent-engine'
+import { TEMPLATES, buildFromTemplate, templateById } from '@helm/agent-engine'
 import type { AgentSpec } from './intents'
 import { AiError, type ChatMessage, type ChatRequest, type ChatResult, type ToolCall, type ToolDef } from './providers'
 
@@ -14,7 +14,8 @@ Rules you must follow:
 - Never ask for passwords, 2FA codes, recovery phrases, private keys or withdrawal permissions. Real-money trading is disabled.
 - If a request is ambiguous (missing asset, size, side or account), ask one short clarifying question.
 - Keep answers short (max 4 sentences), plain language, and say clearly when something is simulated or a demo.
-- Agents never auto-execute: they monitor and prepare opportunities that the user reviews.`
+- Agents never auto-execute: they monitor and prepare opportunities that the user reviews.
+- When the user wants something watched, monitored or alerted (now or in the future), call draft_agent instead of just answering.`
 
 const obj = (properties: Record<string, unknown>, required: string[] = []) => ({ type: 'object', properties, required, additionalProperties: false })
 export const TOOL_DEFS: ToolDef[] = [
@@ -26,7 +27,7 @@ export const TOOL_DEFS: ToolDef[] = [
   { name: 'explain_agent', description: 'Why an agent did or did not trigger (latest evaluation trace).', parameters: obj({ agent: { type: 'string', description: 'agent name or id' } }, ['agent']) },
   { name: 'prepare_trade', description: 'PREPARE (not place) a market order preview the user must confirm in HELM.', parameters: obj({ side: { type: 'string', enum: ['BUY', 'SELL'] }, asset: { type: 'string' }, notional_usd: { type: 'number' }, product: { type: 'string', enum: ['spot', 'perp'] }, leverage: { type: 'number' }, stop_pct: { type: 'number' }, account: { type: 'string' } }, ['side', 'asset', 'notional_usd']) },
   { name: 'prepare_protection', description: 'PREPARE a reduce-only protective stop preview for an open position (user confirms).', parameters: obj({ asset: { type: 'string' }, stop_pct: { type: 'number' } }, ['stop_pct']) },
-  { name: 'draft_agent', description: 'Create a DRAFT HELM agent from a template for the user to review and approve (never activates it). Templates: price_threshold{level,direction(1 above/-1 below)}, pct_move{pct,period}, volume_spike{mult,period}, ma_crossover{fast,slow}, ema_crossover{fast,slow}, rsi_threshold{period,level}, rsi_cross{period,level}, macd_crossover{}, bollinger_reversion{period,k}, trend_following{}, mean_reversion{}, missing_stop{stopPct}, excess_leverage{max}, drawdown{pct}, concentration{pct}, liquidation_proximity{pct}, stable_allocation{pct}, equity_change{level}.', parameters: obj({ name: { type: 'string' }, category: { type: 'string', enum: ['sentinel', 'strategy', 'guardian', 'portfolio'] }, templateId: { type: 'string' }, params: { type: 'object' }, asset: { type: 'string' }, product: { type: 'string', enum: ['spot', 'perp'] }, timeframe: { type: 'string', enum: ['1m', '5m', '15m', '1h', '4h', '1d'] }, mode: { type: 'string', enum: ['monitor', 'advisory', 'approval', 'simulation'] }, side: { type: 'string', enum: ['BUY', 'SELL'] }, notionalUsd: { type: 'number' }, stopLossPct: { type: 'number' } }, ['category', 'templateId']) },
+  { name: 'draft_agent', description: `Create a DRAFT HELM agent from a template for the user to review and approve (never activates it). Use this whenever the user asks to watch, monitor, alert, notify or keep an eye on something, or to set up an agent. Templates (category: id{params}): ${TEMPLATES.map(t => `${t.category}:${t.id}{${t.params.map(x => x.key).filter(k => k !== 'timeframe').join(',')}}`).join(', ')}. price_threshold direction is 1 (above) or -1 (below).`, parameters: obj({ name: { type: 'string' }, category: { type: 'string', enum: ['sentinel', 'strategy', 'guardian', 'portfolio'] }, templateId: { type: 'string', enum: TEMPLATES.map(t => t.id) }, params: { type: 'object' }, asset: { type: 'string' }, product: { type: 'string', enum: ['spot', 'perp'] }, timeframe: { type: 'string', enum: ['1m', '5m', '15m', '1h', '4h', '1d'] }, mode: { type: 'string', enum: ['monitor', 'advisory', 'approval', 'simulation'] }, side: { type: 'string', enum: ['BUY', 'SELL'] }, notionalUsd: { type: 'number' }, stopLossPct: { type: 'number' } }, ['category', 'templateId']) },
   { name: 'pause_agent', description: 'Pause one agent by name, or "all". Pausing only stops monitoring; existing exchange orders and stops are unchanged.', parameters: obj({ agent: { type: 'string' } }, ['agent']) },
 ]
 /** Names that must never exist as tools (asserted in tests). */
@@ -37,7 +38,7 @@ export interface ToolOutcome { result: unknown; card?: Card }
 export type ToolExec = (name: string, args: Record<string, unknown>) => Promise<ToolOutcome>
 export type ChatFn = (req: ChatRequest) => Promise<ChatResult>
 
-export interface TurnResult { text: string; cards: Card[]; toolCalls: Array<{ name: string; ok: boolean }>; usage: { inputTokens: number; outputTokens: number; calls: number } }
+export interface TurnResult { text: string; cards: Card[]; toolCalls: Array<{ name: string; ok: boolean; error?: string }>; usage: { inputTokens: number; outputTokens: number; calls: number } }
 
 export async function runAssistant(o: { chat: ChatFn; model: string; history: ChatMessage[]; user: string; exec: ToolExec; tools?: ToolDef[]; maxSteps?: number; maxTokens?: number }): Promise<TurnResult> {
   const tools = o.tools ?? TOOL_DEFS
@@ -55,8 +56,8 @@ export async function runAssistant(o: { chat: ChatFn; model: string; history: Ch
       let content: string
       if (!allowed.has(tc.name)) { content = JSON.stringify({ error: `Tool ${tc.name} is not available. HELM cannot execute orders or change settings from chat.` }); calls.push({ name: tc.name, ok: false }) }
       else {
-        try { const out = await o.exec(tc.name, tc.arguments); if (out.card) cards.push(out.card); content = JSON.stringify(out.result).slice(0, 6000); calls.push({ name: tc.name, ok: true }) }
-        catch (e) { content = JSON.stringify({ error: (e as Error).message.slice(0, 300) }); calls.push({ name: tc.name, ok: false }) }
+        try { const out = await o.exec(tc.name, tc.arguments); if (out.card) cards.push(out.card); content = JSON.stringify(out.result).slice(0, 6000); const err = (out.result as { error?: unknown } | null)?.error; calls.push(err ? { name: tc.name, ok: false, error: String(err).slice(0, 160) } : { name: tc.name, ok: true }) }
+        catch (e) { content = JSON.stringify({ error: (e as Error).message.slice(0, 300) }); calls.push({ name: tc.name, ok: false, error: (e as Error).message.slice(0, 160) }) }
       }
       messages.push({ role: 'tool', toolCallId: tc.id, name: tc.name, content })
     }
@@ -79,7 +80,17 @@ export async function llmIntent(chatFn: ChatFn, model: string, text: string): Pr
 }
 
 /** Agent spec → the same AgentPolicy input the Agent Studio wizard produces (validated server-side by validatePolicy). */
+/** Small models sometimes decorate ids ("rsi_threshold_70"); map to the closest real template or fail. */
+export function normalizeTemplateId(id: string): string | null {
+  const s = id.toLowerCase().trim().replace(/[\s-]+/g, '_')
+  if (TEMPLATES.some(t => t.id === s)) return s
+  const best = TEMPLATES.filter(t => s.startsWith(t.id)).sort((a, b) => b.id.length - a.id.length)[0]
+  return best?.id ?? null
+}
 export function specToPolicy(spec: AgentSpec, accountId: string): Record<string, unknown> {
+  const tid = normalizeTemplateId(spec.templateId)
+  if (!tid) throw new Error(`Unknown template ${spec.templateId}`)
+  spec = { ...spec, templateId: tid }
   const strategy = buildFromTemplate(spec.templateId, { ...spec.params, timeframe: spec.timeframe })
   const canAct = spec.mode === 'approval' || spec.mode === 'simulation'
   const kind = spec.templateId === 'missing_stop' ? 'protect' : ['take_profit_monitor', 'stop_loss_monitor'].includes(spec.templateId) ? 'close' : 'entry'

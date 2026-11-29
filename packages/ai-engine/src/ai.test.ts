@@ -127,3 +127,10 @@ describe('assistant loop', () => {
     expect(r.usage.calls).toBe(3)
   })
 })
+
+describe('deterministic pct move agent', () => {
+  it('maps "tell me if solana moves more than 5 percent within an hour" to a pct_move sentinel', () => {
+    const i = deterministicIntent('Keep an eye on solana and tell me if it moves more than 5 percent within an hour')
+    expect(i).toMatchObject({ type: 'CREATE_AGENT', spec: { templateId: 'pct_move', asset: 'SOL', params: { pct: 5, bars: 4 }, timeframe: '15m', mode: 'monitor' } })
+  })
+})

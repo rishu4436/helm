@@ -289,8 +289,9 @@ export async function draftAgentCard(ctx: AiCtx, userId: string, spec: AgentSpec
   const chk = await checkPolicy(ctx.prisma, userId, policy).catch((e: { helm?: { message: string } }) => ({ error: e.helm?.message ?? 'invalid' }))
   if ('error' in chk) return { result: { error: chk.error } }
   const name = spec.name ?? `${spec.asset ?? 'Portfolio'} ${spec.templateId.replace(/_/g, ' ')}`
+  const summaryText = Array.isArray(chk.summary) ? (chk.summary as string[]).join('; ') : String(chk.summary)
   const data = { name, policy: chk.policy, summary: chk.summary, errors: chk.check.errors, warnings: chk.check.warnings, ok: chk.check.ok, account: { id: acct.account.id, alias: acct.account.alias, environment: acct.account.environment }, accountChoices: 'options' in pick ? accountOpts(pick.options!) : undefined, note: 'Draft only — review it, then Save & approve in Agent Studio. HELM agents never execute without your confirmation.' }
-  return { result: { drafted: true, name, summary: chk.summary, ok: chk.check.ok, errors: chk.check.errors }, card: { kind: 'agent_draft', data } }
+  return { result: { drafted: true, name, summary: summaryText, ok: chk.check.ok, errors: chk.check.errors }, card: { kind: 'agent_draft', data: { ...data, summary: summaryText } } }
 }
 
 // ---------------- Deterministic path (no LLM) ----------------
@@ -338,7 +339,7 @@ const NO_AI_HELP = 'Without an AI provider I understand structured commands: “
 
 // ---------------- Conversation turn ----------------
 
-export interface ChatTurnOut { conversationId: string; text: string; cards: Card[]; engine: 'deterministic' | 'llm' | 'safety'; provider: string | null; model: string | null; fallback: string | null; usage: { inputTokens: number; outputTokens: number; calls: number } | null; toolCalls: Array<{ name: string; ok: boolean }> }
+export interface ChatTurnOut { conversationId: string; text: string; cards: Card[]; engine: 'deterministic' | 'llm' | 'safety'; provider: string | null; model: string | null; fallback: string | null; usage: { inputTokens: number; outputTokens: number; calls: number } | null; toolCalls: Array<{ name: string; ok: boolean; error?: string }> }
 
 export async function chatTurn(ctx: AiCtx, userId: string, b: { message: string; conversationId?: string | null; channel?: 'web' | 'g2' | 'voice'; preferAi?: boolean }): Promise<ChatTurnOut> {
   const channel = b.channel ?? 'web'
