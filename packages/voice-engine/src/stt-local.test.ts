@@ -28,7 +28,7 @@ describe('local STT adapter (unit, mocked sidecar)', () => {
     const f = (async () => { throw new Error('ECONNREFUSED') }) as unknown as typeof fetch
     const t = await new FallbackSTT(new LocalWhisperSTT({ fetch: f }), new DeterministicSTT(['Buy 100 dollars of BTC'])).transcribe(new Uint8Array(10))
     expect(t.provider).toBe('deterministic-test')
-    expect(t.label).toMatch(/^FALLBACK — local:faster-whisper:base\.en unavailable .*TEST STT/)
+    expect(t.label).toMatch(/^FALLBACK — local:faster-whisper:base unavailable .*TEST STT/)
   })
   it('sttFromEnv: local wraps fallback unless HELM_STT_FALLBACK=none', () => {
     expect(sttFromEnv({ HELM_STT_PROVIDER: 'local' })).toBeInstanceOf(FallbackSTT)

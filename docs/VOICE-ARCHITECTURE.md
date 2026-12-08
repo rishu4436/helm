@@ -5,9 +5,9 @@ G2 microphones ──16 kHz PCM16──► glasses app (Even Hub WebView)
                                    │  trading command  → POST /v1/voice/command  (device token)
                                    │  Ask HELM question → POST /v1/ai/voice      (device token)
                                    ▼
-                              HELM API ── STT chain ──►  1. user's own key (OpenAI whisper-1 / Groq whisper-large-v3-turbo) if enabled
-                                   │                      2. server STT: local faster-whisper base.en sidecar (self-hosted)
-                                   │                      3. labelled TEST STT fallback (scripted, never silent)
+                              HELM API ── STT chain ──►  1. user's opted-in OpenAI or Groq transcription
+                                   │                      2. server STT: local multilingual faster-whisper base, if configured
+                                   │                      3. prompt for typed input if speech recognition is unavailable
                                    ▼
                      transcript → safety refusal → deterministic parser / Ask HELM hybrid turn
                                    ▼
@@ -18,9 +18,9 @@ G2 microphones ──16 kHz PCM16──► glasses app (Even Hub WebView)
 - Speech never places an order: every transcript goes through the parser → account resolver → **fresh preview** → explicit confirm.
 - Ask HELM voice keeps conversation context (`conversationId`) for follow-ups ("and ETH?"); agent drafts spoken on G2 are saved
   through `POST /v1/ai/agent-drafts` (device-safe) and approved on the glasses with the same validation summary as the wizard.
-- Labels: a non-real transcript always says `TEST STT` / `FALLBACK`; the user sees what was heard before anything is prepared.
-- Hosted free preview: no STT sidecar (no persistent CPU/RAM budget), so spoken input uses the user's BYO STT key if set,
-  otherwise typed input / labelled TEST STT.
+- The HELM 2.0 runtime excludes scripted STT from application routes. The test adapter remains available to isolated tests.
+- The G2 listens on the SDK long-press event and processes audio on release. It cancels on backgrounding or double-tap. Tap to start and tap to finish remain available from the Ask HELM menu.
+- Recordings are capped at 12 seconds. The Ask HELM voice route consumes raw audio for transcription in memory. Conversation transcripts are stored with the conversation, which is scoped to the authenticated user and paired device.
 
 ## Verification status
 - Local faster-whisper on synthetic speech (Kokoro TTS fixtures): verified (see `STT.md`).

@@ -13,6 +13,8 @@ export type Lifecycle = 'foreground' | 'background' | 'exit'
 export function toInput(e: HubEventLike): Input | Lifecycle | null {
   const t = (x: Env) => (x ? (x.eventType ?? 0) : null)
   const lt = t(e.listEvent), tt = t(e.textEvent), st = t(e.sysEvent)
+  if (st === 9) return { kind: 'hold' }
+  if (st === 10) return { kind: 'release' }
   const any = lt ?? tt ?? st
   if (any === 4) return 'foreground'
   if (any === 5) return 'background'

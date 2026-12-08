@@ -12,7 +12,7 @@ import { deliverPending } from './agents/notify'
 const TEST_DB = process.env.HELM_TEST_DATABASE_URL ?? 'postgresql://helm@127.0.0.1:5444/helm_test'
 const prisma = new PrismaClient({ datasources: { db: { url: TEST_DB } } })
 const M = 60_000
-const BASE = Math.floor(Date.now() / M) * M - 59 * M
+let BASE = Math.floor(Date.now() / M) * M - 58 * M
 const clock = { t: BASE + 60 * M + 1000 }
 /** Close of 1m candle i (openTime BASE + i·M). Default flat 60000; tests edit it. */
 let closeAt: (i: number) => number = () => 60000
@@ -67,6 +67,7 @@ beforeAll(async () => {
   app = await buildApp({ prisma, credentialKey: randomBytes(32), adapterFactory: makeAdapterFactory(fakeFetch), marketFetch: fakeFetch, marketData: md, rateLimitMax: 10_000, rateLimitScale: 1000 })
 })
 beforeEach(async () => {
+  BASE = Math.floor(Date.now() / M) * M - 58 * M
   clock.t = BASE + 60 * M + 1000; closeAt = () => 60000; klineDown = false; calls.length = 0
   md = new MarketDataService(fakeFetch, prisma, () => clock.t)
   ;(app as unknown as { helmCtx: { md: MarketDataService } }).helmCtx.md = md

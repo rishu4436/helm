@@ -18,6 +18,8 @@ import { aiRoutes } from './routes/ai'
 import { MarketDataService } from './agents/market-data'
 import { setMarketFetch } from './engine/market'
 import type { FetchLike } from '@helm/connectors'
+import { createResearch } from './engine/coingecko-quota'
+import type { CoinGecko } from './engine/coingecko'
 
 export interface AppDeps {
   prisma: PrismaClient
@@ -34,6 +36,8 @@ export interface AppDeps {
   marketData?: MarketDataService
   /** AI provider fetch override (tests: mocked LLM endpoints). */
   aiFetch?: typeof fetch
+  /** Independent market provider fetch override for integration tests. */
+  coinGeckoFetch?: typeof fetch
 }
 
 declare module 'fastify' { interface FastifyInstance { helmCtx: AppCtx } }
@@ -59,7 +63,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   if (deps.marketFetch) setMarketFetch(deps.marketFetch)
   const scale = deps.rateLimitScale ?? 1
-  const ctx: AppCtx = { prisma: deps.prisma, key: deps.credentialKey, adapters: deps.adapterFactory ?? makeAdapterFactory(), md: deps.marketData ?? new MarketDataService(deps.marketFetch, deps.prisma), aiFetch: deps.aiFetch, rl: (max: number, timeWindow = '1 minute') => ({ rateLimit: { max: max * scale, timeWindow } }) }
+  const ctx: AppCtx = { prisma: deps.prisma, key: deps.credentialKey, adapters: deps.adapterFactory ?? makeAdapterFactory(), md: deps.marketData ?? new MarketDataService(deps.marketFetch, deps.prisma), aiFetch: deps.aiFetch, research: createResearch(deps.prisma, process.env, deps.coinGeckoFetch), rl: (max: number, timeWindow = '1 minute') => ({ rateLimit: { max: max * scale, timeWindow } }) }
   await app.register(metaRoutes(ctx))
   await app.register(authRoutes(ctx))
   await app.register(pairingRoutes(ctx))
@@ -74,7 +78,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   return app
 }
 
-export type AppCtx = { prisma: PrismaClient; key: Buffer; adapters: AdapterFactory; md: MarketDataService; aiFetch?: typeof fetch; rl: (max: number, timeWindow?: string) => { rateLimit: { max: number; timeWindow: string } } }
+export type AppCtx = { prisma: PrismaClient; key: Buffer; adapters: AdapterFactory; md: MarketDataService; aiFetch?: typeof fetch; research: CoinGecko; rl: (max: number, timeWindow?: string) => { rateLimit: { max: number; timeWindow: string } } }
 
 const LOCAL_ORIGINS = ['http://localhost:3000', 'http://127.0.0.1:3000', 'http://localhost:5173', 'http://127.0.0.1:5173']
 

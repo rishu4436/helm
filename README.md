@@ -1,6 +1,8 @@
-# HELM G2: a trading command center for Even Realities G2
+# HELM for Even Realities G2
 
-HELM puts every demo and paper trading account you hold (Binance, Bybit, OKX, Coinbase sandbox, IBKR paper) on the G2 display.
+HELM is a conversational crypto assistant for Even Realities G2. Hold the touchpad to speak and release to ask. The companion opens on Ask HELM, where you can research markets, review connected demo accounts and prepare actions.
+
+The HELM 2.0 development branch adds independent CoinGecko research, charts, technical indicators, GeckoTerminal token liquidity and one-time price alerts. Users can research markets without connecting an exchange or adding an AI provider. See the [setup, capability and verification notes](docs/HELM-2.md).
 
 - **Glance** at the whole book and **ask by voice** ("buy 100 dollars of BTC" gets "Which exchange?").
 - **Trade with the ring.** Nothing is sent until you've seen the **Trade Impact** and **Risk check** and confirmed. Cancel is selected by default.
@@ -14,9 +16,9 @@ HELM puts every demo and paper trading account you hold (Binance, Bybit, OKX, Co
 
 Built for the **Heads Up: Even Realities Hackathon** (TVM Ventures × Daos Hub, DoraHacks), **Exchanges & Stocks** track.
 
-**Try it:** [Companion website](https://helm-silk-rho.vercel.app) (UX 2.0, live) · [API health](https://helm-api-v8lu.onrender.com/health) · [Source](https://github.com/rishu4436/helm)
+The existing hosted version is documented in the [deployment notes](docs/DEPLOYMENT.md). [Companion website](https://helm-silk-rho.vercel.app) · [API health](https://helm-api-v8lu.onrender.com/health) · [Source](https://github.com/rishu4436/helm)
 
-The hosted site is **demo / paper / sandbox only**. Click **Try the demo** for simulated Binance, Bybit and OKX accounts (labelled SIMULATED, no API keys, nothing sent to any exchange). You can also register and connect your own demo keys. The owner's demo keys are not on the hosted server. Live trading is hard-disabled. Spoken audio on the free hosted API falls back to typed commands or a labelled TEST STT.
+The hosted site is **demo / paper / sandbox only**. **Try the demo** opens simulated Binance, Bybit and OKX accounts. You can also register and connect your own demo keys. Live trading is hard-disabled. On the 2.0 branch, spoken input uses a real transcription service or offers typed input.
 
 
 > ### Safety
@@ -30,6 +32,8 @@ The hosted site is **demo / paper / sandbox only**. Click **Try the demo** for s
 ## Setup in minutes
 
 Requirements: Node 22+, pnpm 10, PostgreSQL 16/17, and Python 3.11+ (for local STT). Linux simulator only: `libwebkit2gtk-4.1-0`.
+
+For a self-contained Linux session with Docker Compose, copy `.env.example` to `.env`, generate separate values for `HELM_CREDENTIAL_KEY` and `HELM_SESSION_SECRET`, and run `pnpm dev:g2`. The script starts PostgreSQL, the API, companion, agent worker, real local transcription, Vite and the official Even Hub simulator. See [local setup](docs/HELM-2.md#local-setup).
 
 ```bash
 pnpm install
@@ -53,9 +57,9 @@ Docker alternative: `docker compose up` (see [DEPLOYMENT](docs/DEPLOYMENT.md)). 
 **First run:**
 
 1. Register in the companion.
-2. Go to **Exchanges** and connect a Binance Demo or Bybit Demo API key (trade permission, **no withdrawal**). You can also add a HELM simulator account, which needs no keys.
+2. Open **Ask HELM** or **Market intelligence** for research. Add your own AI provider under **Settings → AI Intelligence** for open-ended conversation.
 3. Tap the splash on the glasses and enter the 6-character code under **Devices**.
-4. Pick an account.
+4. Hold the touchpad and speak. To test order previews, add a simulated HELM account or connect a supported exchange demo account with read and trade permissions.
 
 **Package the plugin:** `cd apps/glasses && pnpm run pack` produces `helm.ehpk`.
 
@@ -63,6 +67,7 @@ Docker alternative: `docker compose up` (see [DEPLOYMENT](docs/DEPLOYMENT.md)). 
 
 | | |
 |---|---|
+| [HELM 2.0](docs/HELM-2.md) | Local launch, capability matrix, API, verification and hardware checklist |
 | [ARCHITECTURE](docs/ARCHITECTURE.md) | Components, request path, data model, renderer |
 | [PRODUCT-SPEC](docs/PRODUCT-SPEC.md) | What HELM does, principles, features per surface |
 | [EXCHANGE-ADAPTERS](docs/EXCHANGE-ADAPTERS.md) · [PROVIDER-CAPABILITIES](docs/PROVIDER-CAPABILITIES.md) · [CONNECTION-FLOWS](docs/CONNECTION-FLOWS.md) | Providers, capabilities, pairing and key handling |

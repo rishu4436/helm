@@ -49,10 +49,10 @@ export const RuleSchema = z.object({
 export type Rule = z.infer<typeof RuleSchema>
 export type Group = { type: 'group'; op: 'and' | 'or'; label?: string; children: Node[] }
 export type Node = Rule | Group
-export const NodeSchema: z.ZodType<Node, z.ZodTypeDef, unknown> = z.lazy(() => z.union([
+export const NodeSchema: z.ZodType<Node> = z.lazy(() => z.union([
   RuleSchema,
   z.object({ type: z.literal('group'), op: z.enum(['and', 'or']), label: z.string().max(80).optional(), children: z.array(NodeSchema).min(1).max(LIMITS.maxRules) }),
-])) as z.ZodType<Node, z.ZodTypeDef, unknown>
+]))
 
 export const StrategySchema = z.object({
   version: z.literal(STRATEGY_VERSION),
@@ -60,7 +60,7 @@ export const StrategySchema = z.object({
   root: NodeSchema,
   /** Optional exit rule (backtests / simulation): close the position when true. */
   exit: NodeSchema.optional(),
-  template: z.object({ id: z.string().max(40), params: z.record(z.union([z.number(), z.string()])) }).optional(),
+  template: z.object({ id: z.string().max(40), params: z.record(z.string(), z.union([z.number(), z.string()])) }).optional(),
 })
 export type Strategy = z.infer<typeof StrategySchema>
 
@@ -100,7 +100,7 @@ export const AgentPolicySchema = z.object({
     maxTotalExposureUsd: usd.default('10000'),
     maxDailyProposals: z.number().int().min(1).max(50).default(5),
     maxDailyOrders: z.number().int().min(0).max(50).default(3),
-  }).default({}),
+  }).prefault({}),
   monitoring: z.object({
     intervalSec: z.number().int().min(15).max(86_400).default(60),
     startAt: z.string().datetime().nullable().default(null),
@@ -112,11 +112,11 @@ export const AgentPolicySchema = z.object({
     maxTriggers: z.number().int().min(1).max(1000).default(10),
     /** Debounce: condition must hold for N consecutive evaluations of new completed bars. */
     consecutive: z.number().int().min(1).max(10).default(1),
-  }).default({}),
+  }).prefault({}),
   notifications: z.object({
     channels: z.array(z.enum(['in_app', 'g2', 'telegram', 'webpush', 'email'])).max(5).default(['in_app', 'g2']),
     minSeverity: z.enum(SEVERITIES).default('notice'),
-  }).default({}),
+  }).prefault({}),
   proposalTtlSec: z.number().int().min(60).max(7 * 86_400).default(3600),
   /** Simulation mode only: isolated HELM simulated ledger starting capital (USD). */
   simCapitalUsd: usd.default('10000'),

@@ -6,12 +6,13 @@ import { useApi } from '@/lib/hooks'
 import { recordPcm16 } from '@/lib/audio'
 import { Btn, Card, PageHeader } from '../../ui'
 import { PreviewPanel } from '../../trade-flow'
+import { MarketBriefCard, MarketResearchCard } from './market-card'
 
-type CardT = { kind: 'preview' | 'agent_draft' | 'agent_control' | 'agent_paused' | 'clarify' | 'info'; data: Record<string, any> }
+type CardT = { kind: 'preview' | 'agent_draft' | 'agent_control' | 'agent_paused' | 'clarify' | 'info' | 'market' | 'market_brief' | 'price_alert'; data: Record<string, any> }
 interface Msg { id?: string; role: 'user' | 'assistant'; content: string; cards?: CardT[] | null; engine?: string; provider?: string | null; model?: string | null; fallback?: string | null }
 interface Turn { conversationId: string; text: string; cards: CardT[]; engine: string; provider: string | null; model: string | null; fallback: string | null; transcript?: string; needsTyping?: boolean; message?: string }
 
-const EXAMPLES = ["What's my portfolio worth?", 'Which positions have no stop?', 'Buy $50 of BTC on my simulated account', 'Alert me when ETH drops below 2500', 'Watch BTC and prepare a $40 buy when RSI is below 30 on 1h', 'Why didn’t my BTC agent trigger?', 'Pause all agents']
+const EXAMPLES = ["Show me Bitcoin's seven-day chart", 'Analyse ASTER', 'Compare Ethereum with Solana', 'Show trending coins', "What's my portfolio worth?", 'Alert me when ETH drops below 2500']
 
 export default function AskHelm() {
   const convs = useApi<{ conversations: Array<{ id: string; title: string; channel: string; updatedAt: string; messages: number }> }>('/v1/ai/conversations')
@@ -29,13 +30,14 @@ export default function AskHelm() {
   const open = async (id: string) => { setCid(id); const r = await api<{ messages: Msg[] }>(`/v1/ai/conversations/${id}`); setMsgs(r.messages) }
   const push = (r: Turn) => { setCid(r.conversationId); setMsgs(m => [...m, { role: 'assistant', content: r.text, cards: r.cards, engine: r.engine, provider: r.provider, model: r.model, fallback: r.fallback }]); convs.reload() }
   const send = async (m = text) => {
-    if (!m.trim()) return
+    if (!m.trim() || busy || rec) return
     setBusy(true); setErr(null); setText(''); setMsgs(x => [...x, { role: 'user', content: m }])
     try { push(await api<Turn>('/v1/ai/chat', { method: 'POST', body: { message: m, conversationId: cid, channel: 'web' } })) }
     catch (e) { setErr(e instanceof ApiError ? e.message : 'Failed') } finally { setBusy(false) }
   }
   const voice = async () => {
     if (rec) { rec.stop = true; return }
+    if (busy) return
     const sig = { stop: false }; setRec(sig); setErr(null)
     try {
       const a = await recordPcm16(12_000, undefined, sig)
@@ -48,7 +50,7 @@ export default function AskHelm() {
 
   return (
     <div className="space-y-4">
-      <PageHeader kicker="INTELLIGENCE" title="Ask HELM" subtitle={<>Ask about your demo portfolio, prepare trades, create and manage agents in plain language. HELM prepares — you confirm. {ai ? <span className="text-up">AI: {ai.label} · {ai.model}</span> : <span className="text-graphite-400">No AI connected — structured commands only. <Link className="underline" href="/settings/ai">Connect your own key</Link></span>}</>} />
+      <PageHeader title="Ask HELM" subtitle={<>Research crypto, check your portfolio or prepare an action for review. Market research works without an exchange account. {ai ? <span className="text-up">{ai.label} · {ai.model}</span> : <Link className="underline" href="/settings/ai">Connect an AI provider</Link>}</>} />
       <div className="grid gap-4 lg:grid-cols-[220px_1fr]">
         <Card title="Conversations" action={<Btn variant="quiet" onClick={() => { setCid(null); setMsgs([]) }} testId="ask-new">New</Btn>}>
           <ul className="space-y-1 text-sm">{convs.data?.conversations.map(c => <li key={c.id}><button type="button" className={`w-full truncate rounded px-2 py-1 text-left ${c.id === cid ? 'bg-graphite-800' : 'hover:bg-graphite-900'}`} onClick={() => open(c.id)}>{c.channel === 'g2' ? '◐ ' : ''}{c.title}</button></li>)}</ul>
@@ -63,7 +65,7 @@ export default function AskHelm() {
                     <>
                       <div className="whitespace-pre-wrap text-sm">{m.content}</div>
                       <div className="text-[11px] text-graphite-500" data-testid="ask-engine">{m.engine === 'llm' ? `${m.provider} · ${m.model}` : m.engine === 'safety' ? 'safety rule' : 'structured parser (no AI)'}{m.fallback && m.fallback !== 'no_ai_configured' ? ` · fallback: ${m.fallback}` : ''}</div>
-                      {m.cards?.map((c, j) => <CardView key={j} c={c} onSaved={t => setMsgs(x => [...x, { role: 'assistant', content: t, engine: 'deterministic' }])} />)}
+                      {m.cards?.map((c, j) => <CardView key={j} c={c} choose={i === msgs.length - 1 && !busy ? send : undefined} onSaved={t => setMsgs(x => [...x, { role: 'assistant', content: t, engine: 'deterministic' }])} />)}
                     </>
                   )}
                 </div>
@@ -84,11 +86,29 @@ export default function AskHelm() {
   )
 }
 
-function CardView({ c, onSaved }: { c: CardT; onSaved: (t: string) => void }) {
+function CardView({ c, onSaved, choose }: { c: CardT; onSaved: (t: string) => void; choose?: (id: string) => void }) {
   const [done, setDone] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [ack, setAck] = useState(false)
+  if (c.kind === 'market') return <MarketResearchCard data={c.data} />
+  if (c.kind === 'market_brief') return <MarketBriefCard data={c.data} />
+  if (c.kind === 'price_alert') {
+    const enable = async () => {
+      setBusy(true); setErr(null)
+      try {
+        const { assetId, direction, thresholdUsd } = c.data
+        await api('/v1/market/price-alerts', { method: 'POST', body: { assetId, direction, thresholdUsd } })
+        setDone(true)
+      } catch (error) { setErr(error instanceof ApiError ? error.message : 'Could not enable the alert.') }
+      finally { setBusy(false) }
+    }
+    return <div className="space-y-2 rounded-lg border border-graphite-700 p-3 text-sm">
+      <p>Data provided by <a className="underline" href="https://www.coingecko.com/en/api">CoinGecko</a>. HELM sends one in-app notification when the threshold is met.</p>
+      {done ? <Link href="/markets" className="underline">Manage enabled alert</Link> : <Btn onClick={enable} busy={busy}>Enable price alert</Btn>}
+      {err && <p role="alert" className="text-down">{err}</p>}
+    </div>
+  }
   if (c.kind === 'preview') {
     if (done) return <div className="text-xs text-graphite-400">Preview closed.</div>
     return <div className="rounded-lg border border-amber-helm/30 p-2" data-testid="ask-preview"><div className="mb-1 text-xs text-amber-helm">Prepared by Ask HELM — review it. Nothing is sent until you confirm.</div><PreviewPanel preview={c.data.preview} onDiscard={() => setDone(true)} testId="ask-preview-panel" /></div>
@@ -119,7 +139,7 @@ function CardView({ c, onSaved }: { c: CardT; onSaved: (t: string) => void }) {
       </div>
     )
   }
-  if (c.kind === 'clarify') return <div className="rounded-lg border border-graphite-700 p-2 text-sm">{c.data.question} {(c.data.options ?? []).map((o: { id: string; alias: string }) => <span key={o.id} className="pill ml-1 border border-graphite-700">{o.alias}</span>)}</div>
+  if (c.kind === 'clarify') return <div className="space-y-2 rounded-lg border border-graphite-700 p-2 text-sm"><p>{c.data.question}</p><div className="flex flex-wrap gap-1">{(c.data.options ?? []).map((o: { id: string; alias: string }) => c.data.market && choose ? <button key={o.id} type="button" className="pill border border-graphite-700 hover:border-amber-helm" onClick={() => choose(o.id)}>{o.alias}</button> : <span key={o.id} className="pill border border-graphite-700">{o.alias}</span>)}</div></div>
   if (c.kind === 'agent_control') {
     // The assistant only PROPOSES. This button is the user's explicit confirmation; it calls the normal agent route.
     const d = c.data

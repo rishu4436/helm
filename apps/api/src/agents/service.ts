@@ -184,9 +184,9 @@ export async function killSwitch(prisma: PrismaClient): Promise<{ on: boolean; r
 export interface StoredTicket { kind: string; accountId: string; instrumentId: string; side: 'BUY' | 'SELL'; notional?: string | null; quantity?: string | null; fraction?: string | null; leverage?: string | null; stopOffsetPercent?: string | null; reduceOnly?: boolean }
 
 /** Fresh executable preview through the existing HELM engines (Vision estimate + Shield). */
-export async function freshPreview(ctx: AgentCtx, userId: string, t: StoredTicket, agentProposalId: string | null = null) {
-  if (t.kind === 'protect') return previewProtectExisting(ctx, userId, { accountId: t.accountId, instrumentId: t.instrumentId, stopOffsetPercent: t.stopOffsetPercent ?? '3', agentProposalId })
-  return previewTrade(ctx, userId, { accountId: t.accountId, instrumentId: t.instrumentId, side: t.side, type: 'MARKET', notional: t.notional ?? null, quantity: t.quantity ?? null, fraction: t.fraction ?? null, leverage: t.leverage ?? null, stopOffsetPercent: t.stopOffsetPercent ?? null, reduceOnly: t.reduceOnly ?? false, agentProposalId })
+export async function freshPreview(ctx: AgentCtx, userId: string, t: StoredTicket, agentProposalId: string | null = null, deviceId: string | null = null) {
+  if (t.kind === 'protect') return previewProtectExisting(ctx, userId, { accountId: t.accountId, instrumentId: t.instrumentId, stopOffsetPercent: t.stopOffsetPercent ?? '3', agentProposalId }, deviceId)
+  return previewTrade(ctx, userId, { accountId: t.accountId, instrumentId: t.instrumentId, side: t.side, type: 'MARKET', notional: t.notional ?? null, quantity: t.quantity ?? null, fraction: t.fraction ?? null, leverage: t.leverage ?? null, stopOffsetPercent: t.stopOffsetPercent ?? null, reduceOnly: t.reduceOnly ?? false, agentProposalId }, deviceId)
 }
 
 export function proposalView(p: { id: string; agentId: string; status: string; kind: string; mode: string; accountId: string; instrumentId: string | null; side: string | null; notionalUsd: unknown; quantity: unknown; leverage: unknown; stopLossPct: unknown; takeProfitPct: unknown; triggerPrice: unknown; marketDataAt: Date | null; snapshot: unknown; expiresAt: Date; orderProposalId: string | null; orderId: string | null; result: unknown; createdAt: Date; respondedAt: Date | null; version: number }, agentName?: string) {
@@ -205,7 +205,7 @@ export function proposalView(p: { id: string; agentId: string; status: string; k
 const DRIFT_PCT = 2
 
 /** Review = fresh market + account data → new single-use preview/confirmation token. Old tokens are never reused. */
-export async function reviewProposal(ctx: AgentCtx, userId: string, id: string) {
+export async function reviewProposal(ctx: AgentCtx, userId: string, id: string, deviceId: string | null = null) {
   const { prisma } = ctx
   const p = await prisma.agentProposal.findFirst({ where: { id, userId }, include: { agent: { select: { name: true, policy: true, status: true } } } })
   if (!p) throw httpErr(404, 'NOT_FOUND', 'Proposal not found')
@@ -216,7 +216,7 @@ export async function reviewProposal(ctx: AgentCtx, userId: string, id: string) 
   const execToday = await prisma.agentProposal.count({ where: { agentId: p.agentId, OR: [{ status: 'EXECUTED', respondedAt: { gte: dayStart } }, { status: 'EXECUTING' }] } })
   if (execToday >= pol.limits.maxDailyOrders) throw httpErr(429, 'AGENT_DAILY_ORDERS', `This agent reached its limit of ${pol.limits.maxDailyOrders} authorised orders today`)
   const ticket = (p.snapshot as unknown as { ticket: StoredTicket }).ticket
-  const pv = await freshPreview(ctx, userId, ticket, id)
+  const pv = await freshPreview(ctx, userId, ticket, id, deviceId)
   const est = (pv.preview as { estimatedPrice?: string | null }).estimatedPrice
   const trig = p.triggerPrice ? Number(p.triggerPrice) : null
   const drift = est && trig ? (Math.abs(Number(est) - trig) / trig) * 100 : null

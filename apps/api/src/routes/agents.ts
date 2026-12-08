@@ -30,12 +30,12 @@ export const agentRoutes = (ctx: AppCtx): FastifyPluginAsync => async app => {
   // ---- templates & validation ----
   app.get('/v1/agents/templates', async () => ({ templates: TEMPLATES.map(({ build: _b, ...t }) => t), timeframes: TIMEFRAMES }))
   app.post('/v1/agents/strategy-from-template', { preHandler: any }, async req => {
-    const b = z.object({ templateId: z.string().max(40), params: z.record(z.union([z.number(), z.string()])).default({}) }).parse(req.body)
+    const b = z.object({ templateId: z.string().max(40), params: z.record(z.string(), z.union([z.number(), z.string()])).default({}) }).parse(req.body)
     try { return { strategy: buildFromTemplate(b.templateId, b.params) } } catch (e) { throw httpErr(400, 'INVALID_TEMPLATE', (e as Error).message) }
   })
   // Try HELM Basic: run a strategy on the deterministic, clearly-labelled REPLAY series (no exchange, no account, no LLM).
   app.post('/v1/agents/replay', { preHandler: any, config: ctx.rl(30) }, async req => {
-    const b = z.object({ strategy: StrategySchema, monitoring: z.record(z.unknown()).default({}), mode: z.enum(['monitor', 'advisory', 'approval', 'simulation']).default('monitor') }).parse(req.body)
+    const b = z.object({ strategy: StrategySchema, monitoring: z.record(z.string(), z.unknown()).default({}), mode: z.enum(['monitor', 'advisory', 'approval', 'simulation']).default('monitor') }).parse(req.body)
     const mon = (AgentPolicySchema as unknown as { shape: { monitoring: { parse(x: unknown): unknown } } }).shape.monitoring.parse({ cooldownSec: 0, ...b.monitoring })
     if (b.strategy.timeframe !== '1m') b.strategy.timeframe = '1m'
     return runReplay(b.strategy, mon as never, { canPropose: b.mode === 'approval' || b.mode === 'simulation' })
@@ -158,7 +158,7 @@ export const agentRoutes = (ctx: AppCtx): FastifyPluginAsync => async app => {
     return send({ proposal: proposalView(p, p.agent.name) })
   })
   app.post<{ Params: { id: string } }>('/v1/agent-proposals/:id/review', { preHandler: any, config: ctx.rl(30) }, async req => {
-    const r = await reviewProposal(actx, req.userId!, req.params.id)
+    const r = await reviewProposal(actx, req.userId!, req.params.id, req.deviceId)
     await audit(prisma, { userId: req.userId, actor: req.deviceId ? 'device' : 'user', action: 'agent.proposal.reviewed', subject: req.params.id, detail: { orderProposalId: r.preview.proposalId } })
     return send(r)
   })
@@ -187,7 +187,7 @@ export const agentRoutes = (ctx: AppCtx): FastifyPluginAsync => async app => {
       initialCapital: z.number().min(10).max(10_000_000).default(10_000), sizing: z.union([z.object({ type: z.literal('notional'), value: z.number().positive().max(10_000_000) }), z.object({ type: z.literal('percent'), value: z.number().min(0.1).max(100) })]).default({ type: 'percent', value: 10 }),
       direction: z.enum(['long', 'short']).default('long'), leverage: z.number().min(1).max(20).default(1), feeRate: z.number().min(0).max(0.01).default(0.001), slippageBps: z.number().min(0).max(500).default(5),
       stopLossPct: z.number().min(0.1).max(50).nullable().default(null), takeProfitPct: z.number().min(0.1).max(500).nullable().default(null), fundingPctPer8h: z.number().min(-1).max(1).default(0), triggerOn: z.enum(['edge', 'level']).default('edge'),
-    }).default({}),
+    }).prefault({}),
   })
   app.post('/v1/backtests', { preHandler: user, config: ctx.rl(10) }, async (req, reply) => {
     const b = BT.parse(req.body)

@@ -26,7 +26,7 @@ await app.listen({ port, host })
 // so monitoring stops too; the heartbeat makes that visible. Prefer the standalone worker (src/worker-main.ts) for 24/7.
 let worker: AgentWorker | null = null
 if (process.env.HELM_AGENT_WORKER === 'inline') {
-  worker = new AgentWorker(app.helmCtx, { mode: 'inline', tickMs: Number(process.env.HELM_AGENT_TICK_MS ?? 5000) })
+  worker = new AgentWorker(app.helmCtx, { mode: 'inline', research: app.helmCtx.research, tickMs: Number(process.env.HELM_AGENT_TICK_MS ?? 5000) })
   await worker.start()
 }
 // Optional free keep-alive (preview only): ping our own PUBLIC URL so the platform proxy sees traffic and a free

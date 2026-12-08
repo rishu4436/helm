@@ -11,7 +11,7 @@ export const AgentSpecSchema = z.object({
   name: z.string().trim().min(1).max(60).optional(),
   category: z.enum(['sentinel', 'strategy', 'guardian', 'portfolio']),
   templateId: z.string().max(40),
-  params: z.record(z.union([z.number(), z.string()])).default({}),
+  params: z.record(z.string(), z.union([z.number(), z.string()])).default({}),
   asset: asset.nullable().default(null),
   product: z.enum(['spot', 'perp']).default('spot'),
   timeframe: z.enum(['1m', '5m', '15m', '1h', '4h', '1d']).default('15m'),
@@ -24,14 +24,16 @@ export const AgentSpecSchema = z.object({
 export type AgentSpec = z.infer<typeof AgentSpecSchema>
 
 export const IntentSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('QUERY_PORTFOLIO') }),
+  z.object({ type: z.literal('QUERY_PORTFOLIO'), accountHint: z.string().max(80).optional() }),
+  z.object({ type: z.literal('QUERY_BALANCE'), accountHint: z.string().max(80).optional(), asset: asset.optional() }),
   z.object({ type: z.literal('QUERY_POSITIONS'), accountHint: z.string().max(40).optional() }),
   z.object({ type: z.literal('QUERY_PRICE'), asset }),
   z.object({ type: z.literal('QUERY_RISK') }),
   z.object({ type: z.literal('QUERY_AGENTS') }),
   z.object({ type: z.literal('QUERY_ACTIVITY') }),
-  z.object({ type: z.literal('PREPARE_TRADE'), side: z.enum(['BUY', 'SELL']), asset, notionalUsd: num.positive().max(1_000_000).optional(), quantity: num.positive().optional(), product: z.enum(['spot', 'perp']).optional(), leverage: num.min(1).max(20).optional(), stopPct: num.min(0.1).max(50).optional(), accountHint: z.string().max(40).optional() }),
-  z.object({ type: z.literal('PREPARE_PROTECT'), asset: asset.optional(), stopPct: num.min(0.1).max(50) }),
+  z.object({ type: z.literal('PREPARE_TRADE'), side: z.enum(['BUY', 'SELL']), asset, notionalUsd: num.positive().max(1_000_000).optional(), quantity: num.positive().optional(), product: z.enum(['spot', 'perp']).optional(), leverage: num.min(1).max(20).optional(), stopPct: num.min(0.1).max(50).optional(), limitPrice: num.positive().optional(), accountHint: z.string().max(40).optional() }),
+  z.object({ type: z.literal('PREPARE_CLOSE'), asset, fraction: num.positive().max(1), side: z.enum(['LONG', 'SHORT']).optional(), accountHint: z.string().max(40).optional() }),
+  z.object({ type: z.literal('PREPARE_PROTECT'), asset: asset.optional(), stopPct: num.min(0.1).max(50).optional(), stopPrice: num.positive().optional() }),
   z.object({ type: z.literal('CREATE_AGENT'), spec: AgentSpecSchema }),
   z.object({ type: z.literal('PAUSE_AGENT'), agent: z.string().max(60) }),
   z.object({ type: z.literal('RESUME_AGENT'), agent: z.string().max(60) }),

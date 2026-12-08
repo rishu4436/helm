@@ -146,7 +146,7 @@ export const recipeRoutes = (ctx: AppCtx): FastifyPluginAsync => async app => {
       const ticket = { accountId: res.account.id, ...draft, instrumentId: instrumentIdFor(acct.account.provider as ProviderId, acct.account.environment, draft.asset, st.product) }
       if (!b.preview) { out.push({ index, type: 'trade', label, status: 'draft', account: { id: res.account.id, alias: res.account.alias }, draft: ticket }); continue }
       try {
-        const p = await previewTrade(ectx, req.userId!, ticket)
+        const p = await previewTrade(ectx, req.userId!, ticket, req.deviceId)
         const verdict = (p.risk as { verdict: string }).verdict
         out.push({ index, type: 'trade', label, status: verdict === 'BLOCK' ? 'blocked' : 'previewed', account: { id: res.account.id, alias: res.account.alias }, draft: ticket, preview: p })
       } catch (e) {

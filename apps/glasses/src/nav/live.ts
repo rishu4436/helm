@@ -44,6 +44,9 @@ export class LiveBackend implements HelmBackend {
       ? this.send<AskResult>('POST', '/v1/ai/chat', { message: input.transcript, conversationId, channel: 'g2' }, 90000)
       : this.send<AskResult>('POST', '/v1/ai/voice', { audioBase64: input.audioBase64, sampleRate: input.sampleRate ?? 16000, conversationId, channel: 'g2' }, 90000)
   }
+  enablePriceAlert(draft: { assetId: string; direction: 'above' | 'below'; thresholdUsd: number }) {
+    return this.send('POST', '/v1/market/price-alerts', draft)
+  }
   async saveAgentDraft(name: string, policy: Record<string, unknown>, activate: boolean) {
     const r = await this.send<{ id: string }>('POST', '/v1/ai/agent-drafts', { name, policy, activate })
     return { id: r.id }

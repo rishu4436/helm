@@ -20,7 +20,7 @@ services:
       - key: HELM_ENABLE_SIMULATOR
         value: "true"
       - key: HELM_STT_PROVIDER
-        value: deterministic
+        value: none
       - key: DATABASE_URL
         sync: false
       - key: HELM_CREDENTIAL_KEY

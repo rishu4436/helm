@@ -55,14 +55,14 @@ export class HttpWhisperSTT implements SpeechToText {
  */
 export class LocalWhisperSTT implements SpeechToText {
   readonly id: string
-  constructor(private readonly cfg: { url?: string; model?: string; fetch?: typeof fetch; timeoutMs?: number } = {}) { this.id = `local:faster-whisper:${cfg.model ?? 'base.en'}` }
+  constructor(private readonly cfg: { url?: string; model?: string; fetch?: typeof fetch; timeoutMs?: number } = {}) { this.id = `local:faster-whisper:${cfg.model ?? 'base'}` }
   private get base() { return (this.cfg.url ?? 'http://127.0.0.1:8178').replace(/\/$/, '') }
   async health(): Promise<boolean> {
     try { const r = await (this.cfg.fetch ?? fetch)(`${this.base}/health`, { signal: AbortSignal.timeout(1500) }); return r.ok } catch { return false }
   }
   async transcribe(pcm: Uint8Array, opts: { sampleRate?: number; language?: string } = {}): Promise<Transcript> {
     const f = this.cfg.fetch ?? fetch
-    const r = await f(`${this.base}/transcribe`, { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: pcmToWav(pcm, opts.sampleRate) as BodyInit, signal: AbortSignal.timeout(this.cfg.timeoutMs ?? 20000) })
+    const r = await f(`${this.base}/transcribe`, { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: pcmToWav(pcm, opts.sampleRate) as BodyInit, signal: AbortSignal.timeout(this.cfg.timeoutMs ?? 30_000) })
     if (!r.ok) throw new Error(`local STT HTTP ${r.status}`)
     const b = await r.json() as { text?: string; confidence?: number; noSpeechProb?: number; model?: string }
     const noSpeech = (b.noSpeechProb ?? 0) > 0.6 && (b.confidence ?? 0) < 0.5
@@ -99,6 +99,11 @@ export function sttFromEnv(env: Record<string, string | undefined> = process.env
     const local = new LocalWhisperSTT({ url: env.HELM_STT_LOCAL_URL, model: env.HELM_STT_LOCAL_MODEL })
     return env.HELM_STT_FALLBACK === 'none' ? local : new FallbackSTT(local, test())
   }
-  if (p === 'whisper' && env.HELM_STT_API_KEY) return new HttpWhisperSTT({ url: env.HELM_STT_URL ?? 'https://api.openai.com/v1/audio/transcriptions', apiKey: env.HELM_STT_API_KEY, model: env.HELM_STT_MODEL ?? 'whisper-1' })
+  if (p === 'whisper' && env.HELM_STT_API_KEY) return new HttpWhisperSTT({ url: env.HELM_STT_URL ?? 'https://api.openai.com/v1/audio/transcriptions', apiKey: env.HELM_STT_API_KEY, model: env.HELM_STT_MODEL ?? 'gpt-transcribe' })
   return null
+}
+
+/** Application route defaults. Scripted adapters remain available for isolated tests only. */
+export function realSttFromEnv(env: Record<string, string | undefined> = process.env): SpeechToText | null {
+  return sttFromEnv({ ...env, HELM_STT_PROVIDER: env.HELM_STT_PROVIDER === 'deterministic' ? 'none' : env.HELM_STT_PROVIDER ?? 'none', HELM_STT_FALLBACK: 'none' })
 }

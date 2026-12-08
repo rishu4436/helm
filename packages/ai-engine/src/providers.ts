@@ -29,7 +29,7 @@ export interface ProviderInfo {
 }
 
 export const PROVIDERS: ProviderInfo[] = [
-  { id: 'openai', name: 'OpenAI', protocol: 'openai', baseUrl: 'https://api.openai.com/v1', needsKey: true, customUrl: false, local: false, suggestedModels: ['gpt-4o-mini', 'gpt-4.1-mini', 'gpt-4o'], tools: true, stt: { url: 'https://api.openai.com/v1/audio/transcriptions', model: 'whisper-1' }, keyHint: 'sk-…', docs: 'https://platform.openai.com/api-keys' },
+  { id: 'openai', name: 'OpenAI', protocol: 'openai', baseUrl: 'https://api.openai.com/v1', needsKey: true, customUrl: false, local: false, suggestedModels: ['gpt-4o-mini', 'gpt-4.1-mini', 'gpt-4o'], tools: true, stt: { url: 'https://api.openai.com/v1/audio/transcriptions', model: 'gpt-transcribe' }, keyHint: 'sk-…', docs: 'https://platform.openai.com/api-keys' },
   { id: 'anthropic', name: 'Anthropic', protocol: 'anthropic', baseUrl: 'https://api.anthropic.com/v1', needsKey: true, customUrl: false, local: false, suggestedModels: ['claude-3-5-haiku-latest', 'claude-sonnet-4-0'], tools: true, stt: null, keyHint: 'sk-ant-…', docs: 'https://console.anthropic.com/settings/keys' },
   { id: 'gemini', name: 'Google Gemini', protocol: 'gemini', baseUrl: 'https://generativelanguage.googleapis.com/v1beta', needsKey: true, customUrl: false, local: false, suggestedModels: ['gemini-2.0-flash', 'gemini-1.5-flash'], tools: true, stt: null, keyHint: 'AIza…', docs: 'https://aistudio.google.com/app/apikey' },
   { id: 'xai', name: 'xAI', protocol: 'openai', baseUrl: 'https://api.x.ai/v1', needsKey: true, customUrl: false, local: false, suggestedModels: ['grok-3-mini', 'grok-3'], tools: true, stt: null, keyHint: 'xai-…', docs: 'https://console.x.ai' },
@@ -50,7 +50,7 @@ export const providerInfo = (id: string): ProviderInfo | undefined => PROVIDERS.
 export interface ChatMessage { role: 'system' | 'user' | 'assistant' | 'tool'; content: string; toolCallId?: string; toolCalls?: ToolCall[]; name?: string }
 export interface ToolDef { name: string; description: string; parameters: Record<string, unknown> }
 export interface ToolCall { id: string; name: string; arguments: Record<string, unknown> }
-export interface ChatRequest { model: string; messages: ChatMessage[]; tools?: ToolDef[]; json?: boolean; maxTokens?: number; temperature?: number; timeoutMs?: number }
+export interface ChatRequest { model: string; messages: ChatMessage[]; tools?: ToolDef[]; json?: boolean; jsonSchema?: Record<string, unknown>; maxTokens?: number; temperature?: number; timeoutMs?: number }
 export interface ChatResult { text: string; toolCalls: ToolCall[]; usage: { inputTokens: number; outputTokens: number }; model: string; finishReason: string | null }
 export interface ProviderConn { provider: ProviderId; baseUrl: string; apiKey: string | null; fetch?: typeof fetch }
 
@@ -106,7 +106,11 @@ async function chatOpenAI(conn: ProviderConn, req: ChatRequest): Promise<ChatRes
     : { role: m.role, content: m.content })
   const body: Record<string, unknown> = { model: req.model, messages, max_tokens: req.maxTokens ?? 800, temperature: req.temperature ?? 0.1 }
   if (req.tools?.length) { body.tools = req.tools.map(t => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.parameters } })); body.tool_choice = 'auto' }
-  if (req.json && !req.tools?.length) body.response_format = { type: 'json_object' }
+  if (req.json && !req.tools?.length) {
+    body.response_format = conn.provider === 'ollama' && req.jsonSchema
+      ? { type: 'json_schema', json_schema: { name: 'helm_response', schema: req.jsonSchema, strict: true } }
+      : { type: 'json_object' }
+  }
   const j = await post(conn, `${conn.baseUrl.replace(/\/$/, '')}/chat/completions`, headers, body, req.timeoutMs ?? 30_000)
   const c = j?.choices?.[0]
   if (!c) throw new AiError('BAD_RESPONSE', 'The provider returned no choices.')

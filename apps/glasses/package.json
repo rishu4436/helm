@@ -13,13 +13,14 @@
     "simulate": "evenhub-simulator http://localhost:5173"
   },
   "dependencies": {
-    "@evenrealities/even_hub_sdk": "^0.0.16"
+    "@evenrealities/even_hub_sdk": "^0.0.16",
+    "@helm/shared": "workspace:*"
   },
   "devDependencies": {
     "@evenrealities/evenhub-cli": "^0.2.0",
     "@evenrealities/evenhub-simulator": "^0.9.5",
     "@evenrealities/pretext": "latest",
     "typescript": "^5.7.0",
-    "vite": "^5.4.0"
+    "vite": "^6.4.6"
   }
 }

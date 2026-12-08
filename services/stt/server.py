@@ -2,7 +2,7 @@
 HELM local speech-to-text sidecar (open source, no paid key): faster-whisper on CPU, bound to 127.0.0.1 only.
 POST /transcribe  body = WAV (16 kHz mono PCM16)  → {"text","confidence","noSpeechProb","durationMs","model","language"}
 GET  /health
-Env: HELM_STT_MODEL (default base.en), HELM_STT_COMPUTE (default float32), HELM_STT_PORT (default 8178), HELM_STT_THREADS (default 4).
+Env: HELM_STT_MODEL (default base), HELM_STT_LANGUAGE (optional ISO code), HELM_STT_COMPUTE (default float32), HELM_STT_PORT (default 8178), HELM_STT_THREADS (default 4).
 """
 import io, json, math, os, time, wave
 import threading
@@ -10,11 +10,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import numpy as np
 from faster_whisper import WhisperModel
 
-MODEL = os.environ.get("HELM_STT_MODEL", "base.en")
+MODEL = os.environ.get("HELM_STT_MODEL", "base")
+LANGUAGE = os.environ.get("HELM_STT_LANGUAGE") or ("en" if MODEL.endswith(".en") else None)
 PORT = int(os.environ.get("HELM_STT_PORT", "8178"))
 MAX_BYTES = 2 * 1024 * 1024  # ~60 s of 16 kHz PCM16
 # Domain hint only biases spelling of tickers/venues; it never adds words that were not spoken.
-PROMPT = "Trading commands: buy, sell, long, short, close, stop, BTC, ETH, SOL, Bitcoin, Ethereum, Solana, Binance, Bybit, OKX, Coinbase, dollars, percent, leverage."
+PROMPT = "Crypto terminology: Bitcoin, Ethereum, ASTER, Hyperliquid, Solana, BNB, Binance, Bybit, OKX, long, short, stop-loss, take-profit, leverage, liquidation."
 
 t0 = time.time()
 # float32 on purpose: on this box's Xeon the int8 kernels gave non-deterministic, sometimes garbage transcripts
@@ -66,7 +67,7 @@ class H(BaseHTTPRequestHandler):
             return self._json(400, {"error": f"bad wav: {e}"})
         t = time.time()
         with LOCK:
-            segs, info = model.transcribe(audio, language="en", beam_size=5, temperature=0.0, vad_filter=True, initial_prompt=PROMPT, condition_on_previous_text=False)
+            segs, info = model.transcribe(audio, language=LANGUAGE, beam_size=5, temperature=0.0, vad_filter=True, initial_prompt=PROMPT, condition_on_previous_text=False)
             segs = list(segs)
         text = " ".join(s.text.strip() for s in segs).strip()
         lp = [s.avg_logprob for s in segs]

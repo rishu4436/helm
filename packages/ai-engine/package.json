@@ -7,5 +7,5 @@
   "types": "src/index.ts",
   "exports": { ".": "./src/index.ts" },
   "scripts": { "typecheck": "tsc -p tsconfig.json" },
-  "dependencies": { "zod": "^3.24.0", "@helm/agent-engine": "workspace:*" }
+  "dependencies": { "zod": "^4.6.7", "@helm/agent-engine": "workspace:*" }
 }

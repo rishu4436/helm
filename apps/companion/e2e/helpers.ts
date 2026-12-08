@@ -6,6 +6,7 @@ export const EVIDENCE = process.env.HELM_EVIDENCE_DIR ?? new URL('../../../evide
 
 /** Reads HELM_DEMO_PASSWORD from the gitignored .env. Never logged. */
 function demoPassword(): string {
+  if (process.env.HELM_DEMO_PASSWORD) return process.env.HELM_DEMO_PASSWORD
   const line = readFileSync(new URL('../../../.env', import.meta.url), 'utf8').split('\n').find(l => l.startsWith('HELM_DEMO_PASSWORD='))
   if (!line) throw new Error('HELM_DEMO_PASSWORD missing from .env')
   return line.slice('HELM_DEMO_PASSWORD='.length).trim()
@@ -13,7 +14,9 @@ function demoPassword(): string {
 let cached: string | null = null
 export async function demoToken(): Promise<string> {
   if (cached) return cached
-  const r = await fetch(`${API}/v1/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'demo@helm.local', password: demoPassword() }) })
+  const useGuest = process.env.HELM_E2E_GUEST === '1'
+  const r = await fetch(`${API}/v1/auth/${useGuest ? 'demo' : 'login'}`, { method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(useGuest ? {} : { email: 'demo@helm.local', password: demoPassword() }) })
   if (!r.ok) throw new Error(`demo login failed: ${r.status}`)
   cached = (await r.json()).token as string
   return cached

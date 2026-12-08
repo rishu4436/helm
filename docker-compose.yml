@@ -3,6 +3,12 @@
 #   docker compose up -d db && docker compose run --rm migrate && docker compose up -d api worker companion
 #   optional: docker compose --profile stt up -d stt
 # The API runs with HELM_AGENT_WORKER=off so the dedicated worker container owns agent evaluation (both share the DB lease).
+x-helm-market: &market
+  COINGECKO_API_KEY: "${COINGECKO_API_KEY:-}"
+  COINGECKO_DISABLED: "${COINGECKO_DISABLED:-false}"
+  COINGECKO_MONTHLY_CREDIT_BUDGET: "${COINGECKO_MONTHLY_CREDIT_BUDGET:-10000}"
+  COINGECKO_RATE_LIMIT: "${COINGECKO_RATE_LIMIT:-60}"
+  COINGECKO_USER_RATE_LIMIT: "${COINGECKO_USER_RATE_LIMIT:-12}"
 services:
   db:
     image: postgres:16-alpine
@@ -23,18 +29,21 @@ services:
   api:
     build: .
     environment:
-      <<: *common
+      <<: [*common, *market]
       HELM_AGENT_WORKER: "off"
-      HELM_STT_PROVIDER: "${HELM_STT_PROVIDER:-deterministic}"
+      HELM_STT_PROVIDER: "${HELM_STT_PROVIDER:-local}"
       HELM_STT_LOCAL_URL: "http://stt:8178"
       HELM_CORS_ORIGINS: "${HELM_CORS_ORIGINS:-http://localhost:3000}"
+      HELM_MARKET_ADMIN_USER_IDS: "${HELM_MARKET_ADMIN_USER_IDS:-}"
     ports: ["4000:4000"]
     depends_on: { db: { condition: service_healthy } }
     restart: unless-stopped
   worker:
     build: .
     command: ["pnpm", "--filter", "@helm/api", "worker"]
-    environment: { <<: *common, WORKER_HEALTH_PORT: "4100" }
+    environment:
+      <<: [*common, *market]
+      WORKER_HEALTH_PORT: "4100"
     healthcheck: { test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4100/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"], interval: 30s }
     depends_on: { db: { condition: service_healthy } }
     restart: unless-stopped
@@ -46,6 +55,17 @@ services:
   stt:
     profiles: [stt]
     build: services/stt
+    environment:
+      HELM_STT_MODEL: "${HELM_STT_MODEL:-base}"
+      HELM_STT_LANGUAGE: "${HELM_STT_LANGUAGE:-}"
+      HF_HOME: /stt-cache
+    volumes: [helm-stt-cache:/stt-cache]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8178/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
     restart: unless-stopped
 volumes:
   helm-db: {}
+  helm-stt-cache: {}

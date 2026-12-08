@@ -22,7 +22,7 @@ function LoginInner() {
       const r = await api<{ token: string }>(`/v1/auth/${mode}`, { method: 'POST', auth: false, body: mode === 'register' ? { email, password, displayName: name || undefined } : { email, password } })
       setToken(r.token)
       const next = q.get('next')
-      router.push(next && next.startsWith('/') && !next.startsWith('//') ? next : mode === 'register' ? '/connect' : '/dashboard')
+      router.push(next && next.startsWith('/') && !next.startsWith('//') ? next : '/ask')
     } catch (e) {
       setErr(e instanceof ApiError ? e.message : 'Something went wrong')
     } finally { setBusy(false) }

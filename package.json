@@ -17,7 +17,8 @@
     "dev:companion": "pnpm --filter @helm/companion dev",
     "check:live-public": "tsx scripts/live-public-check.ts",
     "stt:setup": "bash services/stt/setup.sh",
-    "stt:serve": "${HELM_STT_VENV:-/workspace/helm-stt/venv}/bin/python services/stt/server.py",
+    "stt:serve": "bash services/stt/serve.sh",
+    "dev:g2": "bash scripts/dev-g2.sh",
     "stt:fixtures": "/workspace/tts/venv/bin/python services/stt/make_fixtures.py tests/fixtures/voice",
     "check:stt": "tsx scripts/live-stt-demo.ts"
   },
@@ -37,7 +38,8 @@
     "prisma": "6.19.3",
     "tsx": "^4.23.15",
     "typescript": "^5.7.0",
-    "vitest": "^3.2.0"
+    "vite": "^6.4.6",
+    "vitest": "^4.1.12"
   },
   "type": "module"
 }

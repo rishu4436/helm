@@ -7,9 +7,9 @@ import type { Account } from '@/lib/types'
 import { HelmMark } from './brand'
 
 export const NAV: Array<{ group: string; items: Array<{ href: string; label: string; icon: string }> }> = [
-  { group: 'Overview', items: [{ href: '/dashboard', label: 'Dashboard', icon: '◎' }, { href: '/portfolio', label: 'Portfolio', icon: '▤' }, { href: '/positions', label: 'Positions & orders', icon: '≡' }] },
+  { group: 'Overview', items: [{ href: '/ask', label: 'Ask HELM', icon: '✦' }, { href: '/dashboard', label: 'Dashboard', icon: '◎' }, { href: '/portfolio', label: 'Portfolio', icon: '▤' }, { href: '/positions', label: 'Positions & orders', icon: '≡' }] },
   { group: 'Trade', items: [{ href: '/terminal', label: 'Terminal', icon: '⌁' }, { href: '/protect', label: 'Trade-to-Protect', icon: '⛉' }, { href: '/recipes', label: 'Recipes', icon: '❖' }, { href: '/voice', label: 'Voice Studio', icon: '◉' }] },
-  { group: 'Agents', items: [{ href: '/agents', label: 'Agent Studio', icon: '◈' }, { href: '/agents/backtest', label: 'Backtest lab', icon: '⟲' }, { href: '/agents/replay', label: 'Replay demo', icon: '▶' }, { href: '/ask', label: 'Ask HELM', icon: '✦' }] },
+  { group: 'Agents', items: [{ href: '/agents', label: 'Agent Studio', icon: '◈' }, { href: '/agents/backtest', label: 'Backtest lab', icon: '⟲' }, { href: '/agents/replay', label: 'Replay demo', icon: '▶' }] },
   { group: 'Risk', items: [{ href: '/shield', label: 'Shield & Compass', icon: '✧' }, { href: '/pulse', label: 'Activity & alerts', icon: '∿' }] },
   { group: 'Markets', items: [{ href: '/markets', label: 'Market intelligence', icon: '⇅' }] },
   { group: 'Glasses', items: [{ href: '/vision', label: 'Vision', icon: '◐' }, { href: '/devices', label: 'Devices', icon: '▭' }] },
@@ -47,7 +47,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <Ctx.Provider value={{ me, accounts, reloadAccounts }}>
       <div className="flex min-h-screen">
         <aside className={`fixed inset-y-0 left-0 z-30 w-60 shrink-0 overflow-y-auto border-r border-graphite-800 bg-graphite-950 px-3 py-4 transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}>
-          <Link href="/dashboard" className="mb-5 flex items-center gap-2 px-2 font-semibold tracking-[0.2em]"><HelmMark size={22} /> HELM</Link>
+          <Link href="/ask" className="mb-5 flex items-center gap-2 px-2 font-semibold tracking-[0.2em]"><HelmMark size={22} /> HELM</Link>
           <nav aria-label="Main">
             {NAV.map(g => (
               <div key={g.group} className="mb-4">

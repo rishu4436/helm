@@ -5,12 +5,14 @@
  * preview → explicit confirm path. With no AI configured (or on any AI failure) HELM falls back to deterministic parsing.
  */
 import { randomBytes } from 'node:crypto'
+import { z } from 'zod'
 import type { Prisma, PrismaClient, AiProviderConfig } from '@prisma/client'
 import { seal, unseal, type SealedSecret } from '@helm/security'
 import { toJsonSafe } from '@helm/portfolio'
 import { compass } from '@helm/risk-engine'
 import { parseIntent, resolveAccount, HttpWhisperSTT, type SpeechToText } from '@helm/voice-engine'
 import type { ProviderId as VenueId, TradeIntent } from '@helm/shared'
+import { sum } from '@helm/shared'
 import {
   AiError, PROVIDERS, providerInfo, chat, checkEndpoint, redact, runAssistant, llmIntent, coerceIntent, deterministicIntent, safetyRefusal,
   pinnedFetch, probeCapabilities, TOOL_DEFS, MARKET_ONLY_TOOLS, type ChatRequest, type ChatResult,
@@ -24,8 +26,11 @@ import { previewTrade, previewProtectExisting } from '../engine/trade'
 import { resolvable } from '../routes/engine'
 import { agentView, checkPolicy, httpErr } from '../agents/service'
 import { audit } from '../audit'
+import type { CoinGecko } from '../engine/coingecko'
+import { deterministicBrief, deterministicResearch, interpretMarketJson, marketInterpretationPrompt, marketInterpretationSchema, priorResearch, researchSummary, resolveMarketTimeframe, runBrief, runResearch } from './research'
+import { priceAlertPhrase } from '../engine/market-alerts'
 
-export interface AiCtx { prisma: PrismaClient; key: Buffer; adapters: AdapterFactory; env?: NodeJS.ProcessEnv; fetch?: typeof fetch }
+export interface AiCtx { prisma: PrismaClient; key: Buffer; adapters: AdapterFactory; env?: NodeJS.ProcessEnv; fetch?: typeof fetch; research?: CoinGecko }
 
 /** AES-GCM AAD: binds a sealed key to the user, the connection and (when known) the exact origin it was authorised for. */
 const aad = (userId: string, id: string, origin: string | null = null) => (origin ? `ai:${userId}:${id}:${origin}` : `ai:${userId}:${id}`)
@@ -273,7 +278,7 @@ function pickAccount(accts: LoadedAccount[], hint?: string | null, product?: 'sp
 
 const accountOpts = (o: LoadedAccount[]) => o.slice(0, 6).map(a => ({ id: a.account.id, alias: a.account.alias, provider: a.account.provider, environment: a.account.environment }))
 
-export function makeTools(ctx: AiCtx, userId: string, channel: string) {
+export function makeTools(ctx: AiCtx, userId: string, channel: string, marketContext?: ReturnType<typeof priorResearch>, deviceId: string | null = null, inputText = '') {
   const ectx = { prisma: ctx.prisma, key: ctx.key, adapters: ctx.adapters }
   const findAgent = async (name: string) => {
     const all = await ctx.prisma.agent.findMany({ where: { userId, status: { not: 'ARCHIVED' } } })
@@ -281,18 +286,57 @@ export function makeTools(ctx: AiCtx, userId: string, channel: string) {
     return all.find(a => a.id === name) ?? all.find(a => a.name.toLowerCase() === n) ?? all.find(a => a.name.toLowerCase().includes(n)) ?? null
   }
   const tools: Record<string, (args: Record<string, unknown>) => Promise<ToolOutcome>> = {
-    async get_portfolio() {
+    async market_brief(a) {
+      return ctx.research ? runBrief(ctx.research, userId, a) : { result: { error: 'CoinGecko market research is currently unavailable.' } }
+    },
+    async research_market(a) {
+      if (!ctx.research?.enabled) return { result: { error: 'CoinGecko market research is currently unavailable.' } }
+      const previous = marketContext?.query.assets
+      const assets = Array.isArray(a.assets) ? a.assets.flatMap(x => x === 'them' && previous ? previous : [x === 'it' ? previous?.[0] : x]) : a.assets
+      return runResearch(ctx.research, userId, { ...a, assets, days: a.days ?? marketContext?.query.days }, marketContext)
+    },
+    async get_portfolio(a) {
+      const parsed = z.object({ account: z.string().trim().min(1).max(80).optional() }).strict().safeParse(a)
+      if (!parsed.success) return { result: { error: 'Use a valid account alias or exchange name.' } }
       const { portfolio } = await cachedPortfolio(ctx.prisma, ctx.key, ctx.adapters, userId)
-      const r = { netLiquidationUsd: portfolio.netLiquidationUsd.toFixed(2), unrealizedPnlUsd: portfolio.unrealizedPnlUsd.toFixed(2), grossDerivativeExposureUsd: portfolio.grossDerivativeExposureUsd.toFixed(2), accounts: portfolio.accounts.map(a => ({ alias: a.alias, provider: a.provider, environment: a.environment, valueUsd: a.valueUsd.toFixed(2), positions: a.positions })), topExposures: portfolio.exposures.slice(0, 5).map(e => ({ asset: e.asset, netUsd: e.netDirectionalUsd.toFixed(2) })), asOf: portfolio.asOf }
+      const hint = parsed.data.account?.toLowerCase()
+      const accounts = portfolio.accounts.filter(a => !hint || a.alias.toLowerCase() === hint || a.provider.toLowerCase() === hint)
+      if (hint && !accounts.length) return { result: { error: 'No connected account matches that exchange or alias.' } }
+      const ids = new Set(accounts.map(a => a.accountId))
+      const r = {
+        netLiquidationUsd: (hint ? sum(accounts.map(a => a.valueUsd)) : portfolio.netLiquidationUsd).toFixed(2),
+        unrealizedPnlUsd: (hint ? sum(accounts.map(a => a.unrealizedPnlUsd)) : portfolio.unrealizedPnlUsd).toFixed(2),
+        grossDerivativeExposureUsd: (hint ? sum(accounts.map(a => a.derivativeNotionalUsd)) : portfolio.grossDerivativeExposureUsd).toFixed(2),
+        accounts: accounts.slice(0, 20).map(a => ({ alias: a.alias, provider: a.provider, environment: a.environment, valueUsd: a.valueUsd.toFixed(2), positions: a.positions, error: a.error, unvalued: a.unvalued })),
+        accountsCount: accounts.length, asOf: portfolio.asOf,
+        topExposures: portfolio.exposures.flatMap(e => {
+          const parts = e.byAccount.filter(p => ids.has(p.accountId))
+          return parts.length ? [{ asset: e.asset, netUsd: (hint ? sum(parts.map(p => p.usd)) : e.netDirectionalUsd).toFixed(2) }] : []
+        }).slice(0, 5),
+      }
       return { result: r, card: { kind: 'info', data: { title: 'Portfolio', ...r } } }
+    },
+    async get_balances(a) {
+      const parsed = z.object({ account: z.string().trim().min(1).max(80).optional(), asset: z.string().regex(/^[a-z0-9]{2,12}$/i).optional() }).strict().safeParse(a)
+      if (!parsed.success) return { result: { error: 'Specify a valid symbol or account alias.' } }
+      const { portfolio } = await cachedPortfolio(ctx.prisma, ctx.key, ctx.adapters, userId)
+      const hint = parsed.data.account?.toLowerCase()
+      const filter = parsed.data.asset?.toUpperCase()
+      const accounts = new Map(portfolio.accounts.filter(a => !hint || a.provider === hint || a.alias.toLowerCase() === hint).map(a => [a.accountId, a]))
+      if (hint && !accounts.size) return { result: { error: 'No connected account matches that exchange or alias.' } }
+      const balances = portfolio.valuations.filter(v => accounts.has(v.accountId) && (!filter || v.asset === filter)).slice(0, 20).map(v => {
+        const account = accounts.get(v.accountId)!
+        return { asset: v.asset, amount: v.amount.toFixed(), valueUsd: v.value?.toFixed(2) ?? null, valuationSource: v.rateSource, account: account.alias, environment: account.environment }
+      })
+      return { result: { balances, asOf: portfolio.asOf }, card: { kind: 'info', data: { title: 'Balances', balances, asOf: portfolio.asOf } } }
     },
     async get_positions(a) {
       const { portfolio } = await cachedPortfolio(ctx.prisma, ctx.key, ctx.adapters, userId)
       const c = compass(portfolio)
-      const alias = new Map(portfolio.accounts.map(x => [x.accountId, x.alias]))
+      const accounts = new Map(portfolio.accounts.map(x => [x.accountId, x]))
       const hint = typeof a.account === 'string' ? a.account.toLowerCase() : null
-      const rows = portfolio.positions.filter(p => !p.quantity.isZero()).filter(p => !hint || (alias.get(p.accountId) ?? '').toLowerCase().includes(hint)).slice(0, 20).map(p => ({
-        account: alias.get(p.accountId), instrument: p.instrumentId, side: p.side, quantity: p.quantity.abs().toFixed(), entry: p.entryPrice?.toFixed() ?? null, unrealizedPnl: p.unrealizedPnl?.toFixed(2) ?? null,
+      const rows = portfolio.positions.filter(p => !p.quantity.isZero()).filter(p => !hint || accounts.get(p.accountId)?.alias.toLowerCase() === hint || accounts.get(p.accountId)?.provider === hint).slice(0, 20).map(p => ({
+        account: accounts.get(p.accountId)?.alias, environment: accounts.get(p.accountId)?.environment, instrument: p.instrumentId, side: p.side, quantity: p.quantity.abs().toFixed(), entry: p.entryPrice?.toFixed() ?? null, unrealizedPnl: p.unrealizedPnl?.toFixed(2) ?? null,
         protected: !c.unprotected.some(u => u.accountId === p.accountId && u.instrumentId === p.instrumentId),
       }))
       return { result: { positions: rows } }
@@ -318,31 +362,78 @@ export function makeTools(ctx: AiCtx, userId: string, channel: string) {
       return { result: { agent: ag.name, status: ag.status, latest: ev ? { at: ev.at, outcome: ev.outcome, conditionMet: ev.satisfied, price: ev.price?.toString() ?? null, rules: ev.rules } : null, lastDecision: last ? { at: last.at, kind: last.kind, message: last.message } : null, note: ev ? undefined : 'Not evaluated yet' } }
     },
     async prepare_trade(a) {
-      const side = a.side === 'SELL' ? 'SELL' : 'BUY'
-      const asset = String(a.asset ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12)
-      const notional = Number(a.notional_usd)
-      if (!asset || !Number.isFinite(notional) || notional <= 0) return { result: { error: 'Need asset and a positive USD amount' }, card: { kind: 'clarify', data: { question: 'Which asset and how many dollars?' } } }
-      const product = a.product === 'perp' ? 'perp' : 'spot'
+      const args = z.object({ side: z.enum(['BUY', 'SELL']), asset: z.string().regex(/^[a-z0-9]{2,12}$/i), notional_usd: z.number().finite().positive().max(1_000_000),
+        margin_usd: z.number().finite().positive().max(1_000_000).optional(),
+        quantity: z.number().finite().positive().max(1_000_000_000_000).optional(), limit_price: z.number().finite().positive().optional(),
+        product: z.enum(['spot', 'perp']).optional(), leverage: z.number().finite().min(1).max(20).optional(),
+        stop_pct: z.number().finite().min(.1).max(50).optional(), account: z.string().max(80).optional() }).partial({ notional_usd: true }).strict().safeParse(a)
+      if (!args.success) return { result: { error: 'A valid asset, side and USD order value are required.' }, card: { kind: 'clarify', data: { question: 'Which asset, side and USD order value should I preview?' } } }
+      const { side, notional_usd, margin_usd, quantity, limit_price, product = 'spot', leverage, stop_pct, account } = args.data
+      const asset = args.data.asset.toUpperCase()
+      if (/\b(?:close|reduce|trim)\b/i.test(inputText)) return { result: { error: 'Use the position reduction tool for an existing position.' } }
+      if ([notional_usd, margin_usd, quantity].filter(x => x != null).length !== 1) return { result: { error: 'Specify exactly one of order value, margin, or asset quantity.' } }
+      if (/\blimit\b/i.test(inputText) && !limit_price) return { result: { error: 'Limit price is missing.' }, card: { kind: 'clarify', data: { question: 'What is your limit price?' } } }
+      if (/\bmargin\b/i.test(inputText) && /\b(?:long|short|leverage)\b/i.test(inputText) && !margin_usd) return { result: { error: 'Please restate the margin amount and leverage.' } }
+      if (leverage && leverage > 1 && product !== 'perp') return { result: { error: 'Leverage requires a perpetual instrument.' }, card: { kind: 'clarify', data: { question: 'Did you mean a perpetual position?' } } }
+      if (margin_usd && (product !== 'perp' || !leverage)) return { result: { error: 'Provide the leverage for that margin allocation.' }, card: { kind: 'clarify', data: { question: 'What leverage should I use for the margin you specified?' } } }
+      const notional = margin_usd ? margin_usd * leverage! : notional_usd
+      if (notional && notional > 1_000_000) return { result: { error: 'The resulting order value exceeds HELM’s preview limit.' } }
       const accts = await listAccounts(ctx.prisma, ctx.key, ctx.adapters, userId)
-      const pick = pickAccount(accts, typeof a.account === 'string' ? a.account : null, product)
+      const pick = pickAccount(accts, account, product)
       if ('none' in pick) return { result: { error: 'No demo/simulated account that can trade. Connect one or start a simulated account.' } }
       if ('options' in pick) return { result: { needsAccount: true, options: accountOpts(pick.options!) }, card: { kind: 'clarify', data: { question: 'Which account?', options: accountOpts(pick.options!), draft: { side, asset, notional, product } } } }
       const la = pick.account
-      const ticket = { accountId: la.account.id, instrumentId: instrumentIdFor(la.account.provider as VenueId, la.account.environment, asset, product), side: side as 'BUY' | 'SELL', notional: String(notional), leverage: a.leverage ? String(a.leverage) : null, stopOffsetPercent: a.stop_pct ? String(a.stop_pct) : null }
-      const p = await previewTrade(ectx, userId, ticket)
+      const ticket = { accountId: la.account.id, instrumentId: instrumentIdFor(la.account.provider as VenueId, la.account.environment, asset, product), side,
+        notional: notional ? String(notional) : null, quantity: quantity ? String(quantity) : null, limitPrice: limit_price ? String(limit_price) : null,
+        leverage: leverage ? String(leverage) : null, stopOffsetPercent: stop_pct ? String(stop_pct) : null }
+      const p = await previewTrade(ectx, userId, ticket, deviceId)
       await audit(ctx.prisma, { userId, actor: 'user', action: 'ai.preview_prepared', subject: p.proposalId, detail: { channel, instrumentId: ticket.instrumentId, side } })
       const safe = toJsonSafe(p) as Record<string, unknown>
       return { result: { prepared: true, proposalId: p.proposalId, verdict: (p.risk as { verdict: string }).verdict, account: la.account.alias, instrument: ticket.instrumentId, note: 'Prepared only. The user must review and confirm it in HELM.' }, card: { kind: 'preview', data: { preview: safe, ticket, account: { id: la.account.id, alias: la.account.alias, environment: la.account.environment } } } }
     },
+    async prepare_position_close(a) {
+      const args = z.object({ asset: z.string().regex(/^[a-z0-9]{2,12}$/i), fraction: z.number().positive().max(1),
+        side: z.enum(['LONG', 'SHORT']).optional(), account: z.string().max(80).optional() }).strict().safeParse(a)
+      if (!args.success) return { result: { error: 'Specify a position and the fraction to reduce.' } }
+      const { asset, fraction, side, account } = args.data
+      const { portfolio } = await cachedPortfolio(ctx.prisma, ctx.key, ctx.adapters, userId)
+      const accounts = new Map(portfolio.accounts.map(item => [item.accountId, item]))
+      const matching = portfolio.positions.filter(p => {
+        const connected = accounts.get(p.accountId)
+        const instrument = p.instrumentId.split(':')
+        return instrument[1] === 'perp' && instrument[2]?.split('-')[0] === asset.toUpperCase() && !p.quantity.isZero()
+          && (!side || p.side === side) && (!account || connected?.alias.toLowerCase().includes(account.toLowerCase()) || connected?.provider === account.toLowerCase())
+      })
+      if (!matching.length) return { result: { error: 'No matching open perpetual position was found.' } }
+      if (matching.length > 1) {
+        const question = 'Which account and position direction should I reduce?'
+        return { result: { error: question }, card: { kind: 'clarify', data: { question, options: matching.slice(0, 6).map(p => ({ id: p.accountId, alias: `${accounts.get(p.accountId)?.alias ?? 'Account'} · ${p.side}` })) } } }
+      }
+      const p = matching[0]!
+      if (portfolio.positions.some(other => other.accountId === p.accountId && other.instrumentId === p.instrumentId && other.side !== p.side && !other.quantity.isZero())) {
+        return { result: { error: 'This instrument has both long and short legs. Review and reduce the intended position directly in the exchange.' } }
+      }
+      const preview = await previewTrade(ectx, userId, { accountId: p.accountId, instrumentId: p.instrumentId, side: p.side === 'SHORT' ? 'BUY' : 'SELL', fraction: String(fraction), reduceOnly: true }, deviceId)
+      await audit(ctx.prisma, { userId, actor: 'user', action: 'ai.close_preview_prepared', subject: preview.proposalId, detail: { channel, fraction } })
+      return { result: { prepared: true, account: accounts.get(p.accountId)?.alias, instrument: p.instrumentId, fraction },
+        card: { kind: 'preview', data: { preview: toJsonSafe(preview) } } }
+    },
     async prepare_protection(a) {
+      const input = z.object({ asset: z.string().regex(/^[a-z0-9]{2,12}$/i).optional(), stop_pct: z.number().finite().min(.1).max(50).optional(),
+        stop_price: z.number().finite().positive().optional() }).strict().safeParse(a)
+      if (!input.success || Boolean(input.data.stop_pct) === Boolean(input.data.stop_price)) {
+        const question = 'What stop price or stop percentage should I use?'
+        return { result: { error: question }, card: { kind: 'clarify', data: { question } } }
+      }
       const { portfolio } = await cachedPortfolio(ctx.prisma, ctx.key, ctx.adapters, userId)
       const c = compass(portfolio)
-      const asset = typeof a.asset === 'string' ? a.asset.toUpperCase() : null
-      const target = c.unprotected.filter(u => !asset || u.instrumentId.includes(asset))
+      const asset = input.data.asset?.toUpperCase()
+      const target = c.unprotected.filter(u => !asset || u.instrumentId.split(':')[2]?.split('-')[0] === asset)
       if (!target.length) return { result: { message: asset ? `No unprotected ${asset} position` : 'Every open position already has a protective stop.' } }
       if (target.length > 1) return { result: { needsPosition: true, options: target.map(t => t.instrumentId) }, card: { kind: 'clarify', data: { question: 'Which position?', options: target.map(t => ({ id: `${t.accountId}|${t.instrumentId}`, alias: t.instrumentId })) } } }
       const t = target[0]!
-      const p = await previewProtectExisting(ectx, userId, { accountId: t.accountId, instrumentId: t.instrumentId, stopOffsetPercent: String(a.stop_pct ?? 3) })
+      const p = await previewProtectExisting(ectx, userId, { accountId: t.accountId, instrumentId: t.instrumentId,
+        stopOffsetPercent: input.data.stop_pct?.toString(), stopPrice: input.data.stop_price?.toString() }, deviceId)
       await audit(ctx.prisma, { userId, actor: 'user', action: 'ai.protection_prepared', subject: p.proposalId, detail: { channel, instrumentId: t.instrumentId } })
       return { result: { prepared: true, proposalId: p.proposalId, instrument: t.instrumentId, note: 'Prepared only; the user confirms.' }, card: { kind: 'preview', data: { preview: toJsonSafe(p), protect: true } } }
     },
@@ -404,10 +495,28 @@ async function deterministicTurn(ctx: AiCtx, userId: string, text: string, tools
     // Reuse the voice grammar for trades ("buy 100 dollars of BTC on binance").
     const { intent: ti } = await parseIntent(text)
     const t = ti as TradeIntent
-    if (t.intent === 'PLACE_ORDER' && t.asset && t.side && t.notional) intent = { type: 'PREPARE_TRADE', side: t.side, asset: t.asset, notionalUsd: Number(t.notional), product: t.product === 'perp' ? 'perp' : 'spot', leverage: t.leverage ? Number(t.leverage) : undefined, stopPct: t.stopOffsetPercent ? Number(t.stopOffsetPercent) : undefined, accountHint: t.provider ?? undefined }
-    else if (t.intent === 'PREPARE_PROTECTION' && t.stopOffsetPercent) intent = { type: 'PREPARE_PROTECT', asset: t.asset ?? undefined, stopPct: Number(t.stopOffsetPercent) }
-    else if (t.intent === 'QUERY_PORTFOLIO' || t.intent === 'QUERY_BALANCE') intent = { type: 'QUERY_PORTFOLIO' }
-    else if (t.intent === 'QUERY_POSITIONS') intent = { type: 'QUERY_POSITIONS' }
+    if (t.intent === 'PLACE_ORDER' && t.asset && t.side && (t.notional || t.quantity) && t.product !== 'stock') {
+      if (t.notional && /\bmargin\b/i.test(text)) {
+        const o = await run('prepare_trade', { side: t.side, asset: t.asset, margin_usd: Number(t.notional), product: t.product, leverage: t.leverage ? Number(t.leverage) : undefined, limit_price: t.limitPrice ? Number(t.limitPrice) : undefined, account: t.provider ?? undefined })
+        const result = o.result as { prepared?: boolean; error?: string; needsAccount?: boolean }
+        return { text: result.prepared ? 'Review the order value and required margin before confirming.' : result.needsAccount ? 'Which account should I use?' : result.error ?? 'The preview is unavailable.', cards: o.card ? [o.card] : [], intent: null }
+      }
+      intent = { type: 'PREPARE_TRADE', side: t.side, asset: t.asset, notionalUsd: t.notional ? Number(t.notional) : undefined, quantity: t.quantity ? Number(t.quantity) : undefined, product: t.product === 'perp' ? 'perp' : 'spot', leverage: t.leverage ? Number(t.leverage) : undefined, stopPct: t.stopOffsetPercent ? Number(t.stopOffsetPercent) : undefined, limitPrice: t.limitPrice ? Number(t.limitPrice) : undefined, accountHint: t.provider ?? undefined }
+    }
+    else if ((t.intent === 'CLOSE_POSITION' || t.intent === 'REDUCE_POSITION') && t.asset && t.fraction) {
+      const side = /\bshort\b/i.test(text) ? 'SHORT' : /\blong\b/i.test(text) ? 'LONG' : undefined
+      intent = { type: 'PREPARE_CLOSE', asset: t.asset, fraction: Number(t.fraction), side, accountHint: t.provider ?? undefined }
+    }
+    else if (t.intent === 'PREPARE_PROTECTION') {
+      const stop = text.match(/\bstop(?:[- ]loss)?\s+(?:at|to)\s+\$?([\d,]+(?:\.\d+)?)(?![\d,.])\s*(%|percent\b)?/i)
+      const numeric = stop ? Number(stop[1]!.replace(/,/g, '')) : undefined
+      if (t.stopOffsetPercent || numeric) intent = { type: 'PREPARE_PROTECT', asset: t.asset ?? undefined,
+        stopPct: t.stopOffsetPercent ? Number(t.stopOffsetPercent) : stop?.[2] ? numeric : undefined,
+        stopPrice: !t.stopOffsetPercent && !stop?.[2] ? numeric : undefined }
+    }
+    else if (t.intent === 'QUERY_PORTFOLIO') intent = { type: 'QUERY_PORTFOLIO', accountHint: t.provider ?? undefined }
+    else if (t.intent === 'QUERY_BALANCE') intent = { type: 'QUERY_BALANCE', asset: t.asset ?? undefined, accountHint: t.provider ?? undefined }
+    else if (t.intent === 'QUERY_POSITIONS') intent = { type: 'QUERY_POSITIONS', accountHint: t.provider ?? undefined }
     else if (t.intent === 'QUERY_UNPROTECTED' || t.intent === 'QUERY_EXPOSURE') intent = { type: 'QUERY_RISK' }
   }
   if (!intent) return null
@@ -418,14 +527,21 @@ export async function handleIntent(ctx: AiCtx, userId: string, intent: HelmInten
   const cards: Card[] = []
   const take = (o: ToolOutcome) => { if (o.card) cards.push(o.card); return o.result as Record<string, unknown> }
   switch (intent.type) {
-    case 'QUERY_PORTFOLIO': { const r = take(await run('get_portfolio', {})); return { text: `Net value $${r.netLiquidationUsd} across ${(r.accounts as unknown[]).length} account(s); unrealized PnL $${r.unrealizedPnlUsd}.`, cards } }
+    case 'QUERY_PORTFOLIO': { const r = take(await run('get_portfolio', { account: intent.accountHint })); return { text: r.error ? String(r.error) : `Net value $${r.netLiquidationUsd} across ${r.accountsCount} account(s). Unrealized PnL $${r.unrealizedPnlUsd}.`, cards } }
+    case 'QUERY_BALANCE': {
+      const r = take(await run('get_balances', { account: intent.accountHint, asset: intent.asset }))
+      const balances = r.balances as Array<{ asset: string; amount: string; account: string; environment: string }> | undefined
+      const text = r.error ? String(r.error) : balances?.length ? balances.slice(0, 5).map(b => `${b.amount} ${b.asset} · ${b.account} (${b.environment})`).join('\n') : 'No matching balances.'
+      return { text, cards }
+    }
     case 'QUERY_POSITIONS': { const r = take(await run('get_positions', { account: intent.accountHint })); const ps = r.positions as Array<Record<string, unknown>>; return { text: ps.length ? ps.map(p => `${p.side} ${p.quantity} ${p.instrument} (${p.account})${p.protected ? '' : ' — no stop'}`).join('\n') : 'No open positions.', cards } }
     case 'QUERY_PRICE': { const r = take(await run('get_price', { asset: intent.asset })); return { text: r.priceUsdt ? `${r.asset} is ${r.priceUsdt} USDT (${r.change24hPct ?? '?'}% 24h, ${r.source}).` : `No price available for ${r.asset}.`, cards } }
     case 'QUERY_RISK': { const r = take(await run('get_risk', {})); const u = r.unprotectedPositions as unknown[]; const n = r.nearLiquidation as unknown[]; return { text: `${u.length} unprotected position(s), ${n.length} near liquidation.${r.largestDirectional ? ` Largest exposure: ${(r.largestDirectional as { asset: string; netUsd: string }).asset} $${(r.largestDirectional as { netUsd: string }).netUsd}.` : ''}`, cards } }
     case 'QUERY_AGENTS': { const r = take(await run('list_agents', {})); const a = r.agents as Array<Record<string, unknown>>; return { text: a.length ? a.map(x => `${x.name}: ${x.status}${x.lastOutcome ? ` (${x.lastOutcome})` : ''}`).join('\n') : 'No agents yet. Try “alert me when BTC goes above 100k”.', cards } }
     case 'QUERY_ACTIVITY': { const rows = await ctx.prisma.agentDecision.findMany({ where: { userId }, orderBy: { at: 'desc' }, take: 5 }); return { text: rows.length ? rows.map(r => `• ${r.message}`).join('\n') : 'No recent agent activity.', cards } }
-    case 'PREPARE_TRADE': { const r = take(await run('prepare_trade', { side: intent.side, asset: intent.asset, notional_usd: intent.notionalUsd, product: intent.product, leverage: intent.leverage, stop_pct: intent.stopPct, account: intent.accountHint })); if (!intent.notionalUsd) return { text: 'How many dollars?', cards: [{ kind: 'clarify', data: { question: 'How many dollars?' } }] }; return { text: r.prepared ? `Prepared a ${intent.side} ${intent.asset} preview on ${r.account} (risk: ${r.verdict}). Review and confirm it yourself — nothing was sent.` : r.needsAccount ? 'Which account should I use?' : String(r.error ?? 'Could not prepare that.'), cards } }
-    case 'PREPARE_PROTECT': { const r = take(await run('prepare_protection', { asset: intent.asset, stop_pct: intent.stopPct })); return { text: r.prepared ? `Prepared a reduce-only stop for ${r.instrument}. Review and confirm it.` : String(r.message ?? r.error ?? 'Which position?'), cards } }
+    case 'PREPARE_TRADE': { const r = take(await run('prepare_trade', { side: intent.side, asset: intent.asset, notional_usd: intent.notionalUsd, quantity: intent.quantity, product: intent.product, leverage: intent.leverage, stop_pct: intent.stopPct, limit_price: intent.limitPrice, account: intent.accountHint })); return { text: r.prepared ? `Prepared a ${intent.side} ${intent.asset} preview on ${r.account} (risk: ${r.verdict}). Review and confirm it yourself — nothing was sent.` : r.needsAccount ? 'Which account should I use?' : String(r.error ?? 'Could not prepare that.'), cards } }
+    case 'PREPARE_CLOSE': { const r = take(await run('prepare_position_close', { asset: intent.asset, fraction: intent.fraction, side: intent.side, account: intent.accountHint })); return { text: r.prepared ? 'Review this reduce-only order and confirm when ready.' : String(r.error ?? 'Could not prepare that position reduction.'), cards } }
+    case 'PREPARE_PROTECT': { const r = take(await run('prepare_protection', { asset: intent.asset, stop_pct: intent.stopPct, stop_price: intent.stopPrice })); return { text: r.prepared ? `Prepared a reduce-only stop for ${r.instrument}. Review and confirm it.` : String(r.message ?? r.error ?? 'Which position?'), cards } }
     case 'CREATE_AGENT': { const r = take(await draftAgentCard(ctx, userId, intent.spec)); return { text: r.drafted ? `Drafted “${r.name}”: ${String(r.summary).replace(/\.+$/, "")}. Review it and Save & approve — it will not run until you do.` : String(r.error), cards } }
     case 'PAUSE_AGENT':
     case 'RESUME_AGENT': {
@@ -447,31 +563,76 @@ const NO_AI_HELP = 'Without an AI provider I understand structured commands: “
 
 export interface ChatTurnOut { conversationId: string; text: string; cards: Card[]; engine: 'deterministic' | 'llm' | 'safety'; provider: string | null; model: string | null; fallback: string | null; usage: { inputTokens: number; outputTokens: number; calls: number } | null; toolCalls: Array<{ name: string; ok: boolean; error?: string }> }
 
-export async function chatTurn(ctx: AiCtx, userId: string, b: { message: string; conversationId?: string | null; channel?: 'web' | 'g2' | 'voice'; preferAi?: boolean }): Promise<ChatTurnOut> {
+function archiveCards(cards: readonly Card[]) {
+  return cards.map(card => card.kind === 'preview' && card.data.preview && typeof card.data.preview === 'object'
+    ? { ...card, data: { ...card.data, preview: { ...card.data.preview, confirmToken: null, canConfirm: false } } }
+    : card)
+}
+
+export async function chatTurn(ctx: AiCtx, userId: string, b: { message: string; conversationId?: string | null; channel?: 'web' | 'g2' | 'voice'; preferAi?: boolean; deviceId?: string | null }): Promise<ChatTurnOut> {
   const channel = b.channel ?? 'web'
+  const deviceId = b.deviceId ?? null
   const text = b.message.trim().slice(0, 2000)
-  let conv = b.conversationId ? await ctx.prisma.aiConversation.findFirst({ where: { id: b.conversationId, userId } }) : null
+  let conv = b.conversationId ? await ctx.prisma.aiConversation.findFirst({ where: { id: b.conversationId, userId, deviceId } }) : null
   if (b.conversationId && !conv) throw httpErr(404, 'NOT_FOUND', 'Conversation not found')
-  if (!conv) conv = await ctx.prisma.aiConversation.create({ data: { userId, channel, title: text.slice(0, 60) || 'Conversation' } })
-  const history = await ctx.prisma.aiMessage.findMany({ where: { conversationId: conv.id }, orderBy: { at: 'desc' }, take: 12 })
+  if (!conv) conv = await ctx.prisma.aiConversation.create({ data: { userId, channel, deviceId, title: text.slice(0, 60) || 'Conversation' } })
+  const history = await ctx.prisma.aiMessage.findMany({ where: { conversationId: conv.id, userId }, orderBy: [{ at: 'desc' }, { id: 'desc' }], take: 12 })
+  const marketContext = priorResearch(history)
   await ctx.prisma.aiMessage.create({ data: { conversationId: conv.id, userId, role: 'user', content: text } })
-  const tools = makeTools(ctx, userId, channel)
+  const tools = makeTools(ctx, userId, channel, marketContext, deviceId, text)
   const done = async (o: Omit<ChatTurnOut, 'conversationId'>, intent?: HelmIntent | null) => {
-    await ctx.prisma.aiMessage.create({ data: { conversationId: conv!.id, userId, role: 'assistant', content: o.text.slice(0, 4000), cards: toJsonSafe(o.cards) as Prisma.InputJsonValue, intent: intent ? (intent as unknown as Prisma.InputJsonValue) : undefined, engine: o.engine, provider: o.provider, model: o.model, inputTokens: o.usage?.inputTokens ?? 0, outputTokens: o.usage?.outputTokens ?? 0, fallback: o.fallback } })
+    await ctx.prisma.aiMessage.create({ data: { conversationId: conv!.id, userId, role: 'assistant', content: o.text.slice(0, 4000), cards: toJsonSafe(archiveCards(o.cards)) as Prisma.InputJsonValue, intent: intent ? (intent as unknown as Prisma.InputJsonValue) : undefined, engine: o.engine, provider: o.provider, model: o.model, inputTokens: o.usage?.inputTokens ?? 0, outputTokens: o.usage?.outputTokens ?? 0, fallback: o.fallback } })
     await ctx.prisma.aiConversation.update({ where: { id: conv!.id }, data: { updatedAt: new Date() } })
     return { conversationId: conv!.id, ...o }
   }
   const refusal = safetyRefusal(text)
   if (refusal) return done({ text: refusal, cards: [], engine: 'safety', provider: null, model: null, fallback: null, usage: null, toolCalls: [] })
+  if (/\b(?:latest news|news about|crypto news|headlines|what news|what caused)\b/i.test(text)) {
+    return done({ text: 'HELM does not have a verified news feed for this request. Ask for market data to see the observed price and volume changes.', cards: [], engine: 'deterministic', provider: null, model: null, fallback: null, usage: null, toolCalls: [] })
+  }
+  const alert = ctx.research?.enabled ? priceAlertPhrase(text) : undefined
+  if (alert && ctx.research && (alert.once || !await ctx.prisma.tradingAccount.count({ where: { userId, connection: { deletedAt: null } } }))) {
+    const o = await runResearch(ctx.research, userId, { view: 'overview', days: 7, assets: [alert.asset] }, marketContext)
+    const series = o.card?.kind === 'market' ? o.card.data.series as Array<{ id: string; name: string }> : []
+    const coin = series[0]
+    const question = coin ? `${coin.name} at or ${alert.direction} $${alert.thresholdUsd.toLocaleString('en-US', { maximumSignificantDigits: 10 })}. Enable this one-time alert?` : ''
+    const options = { engine: 'deterministic' as const, provider: null, model: null, fallback: null, usage: null, toolCalls: [] }
+    if (coin) return done({ ...options, text: question, cards: [{ kind: 'price_alert', data: { assetId: coin.id, name: coin.name, direction: alert.direction, thresholdUsd: alert.thresholdUsd } }] })
+    return done({ ...options, text: `${researchSummary(o)} Repeat the alert with the asset’s exact CoinGecko ID if needed.`, cards: [] })
+  }
+  if (/\b(?:long|short|leverage)\b/i.test(text) && /(?:\$\s*\d|\b\d[\d,.]*\s*(?:dollars?|usd)\b)/i.test(text)
+    && /\b(?:open|enter|buy|sell|prepare)\b/i.test(text) && !/\b(?:margin|notional|position (?:size|value)|order (?:size|value))\b/i.test(text)) {
+    const question = 'Is that dollar amount the total position value (notional) or the margin you want to allocate? Include the exchange when you repeat the request.'
+    return done({ text: question, cards: [{ kind: 'clarify', data: { question } }], engine: 'deterministic', provider: null, model: null, fallback: null, usage: null, toolCalls: [] })
+  }
 
   // Hybrid: clear structured commands are handled deterministically (fast, free, no key needed).
-  const det = await deterministicTurn(ctx, userId, text, tools).catch(e => ({ text: (e as { helm?: { message: string } }).helm?.message ?? (e as Error).message, cards: [] as Card[], intent: null }))
-  if (det && !b.preferAi) return done({ text: det.text, cards: det.cards, engine: 'deterministic', provider: null, model: null, fallback: null, usage: null, toolCalls: [] }, det.intent)
+  const askMarket = deterministicResearch(text, marketContext)
+  const askBrief = deterministicBrief(text)
+  const marketQuery = ctx.research?.enabled ? askMarket : undefined
+  const brief = ctx.research?.enabled ? askBrief : undefined
+  const publicResearch = Boolean(marketQuery || brief)
+  const deterministic = async () => {
+    if ((marketQuery || brief) && ctx.research) {
+      const o = brief ? await runBrief(ctx.research, userId, brief) : await runResearch(ctx.research, userId, marketQuery, marketContext)
+      return { text: researchSummary(o), cards: o.card ? [o.card] : [], intent: null }
+    }
+    return deterministicTurn(ctx, userId, text, tools).catch(e => ({ text: (e as { helm?: { message: string } }).helm?.message ?? (e as Error).message, cards: [] as Card[], intent: null }))
+  }
+  let fallbackTurn: ReturnType<typeof deterministic> | undefined
+  const fallback = () => fallbackTurn ??= deterministic()
+  const preferAi = b.preferAi ?? Boolean(publicResearch && ctx.research?.enabled && !marketContext?.pending)
+  let det = preferAi ? null : await fallback()
+  if (det) return done({ text: det.text, cards: det.cards, engine: 'deterministic', provider: null, model: null, fallback: null, usage: null, toolCalls: [] }, det.intent)
 
   const { ok, limited, any } = await candidates(ctx.prisma, userId)
   if (!ok.length) {
+    det = await fallback()
     const why = !any ? null : limited.length ? `Daily AI limit reached for ${limited.join(', ')}` : 'AI connections are disabled'
     if (det) return done({ text: det.text, cards: det.cards, engine: 'deterministic', provider: null, model: null, fallback: why, usage: null, toolCalls: [] }, det.intent)
+    if (!ctx.research?.enabled && (askBrief || (askMarket && askMarket.view !== 'overview'))) {
+      return done({ text: 'CoinGecko market research is currently unavailable.', cards: [], engine: 'deterministic', provider: null, model: null, fallback: why, usage: null, toolCalls: [] })
+    }
     return done({ text: why ? `${why}. ${NO_AI_HELP}` : NO_AI_HELP, cards: [], engine: 'deterministic', provider: null, model: null, fallback: why ?? 'no_ai_configured', usage: null, toolCalls: [] })
   }
   const hist: ChatMessage[] = history.reverse().map(m => ({ role: m.role === 'assistant' ? 'assistant' as const : 'user' as const, content: m.content.slice(0, 1500) }))
@@ -483,28 +644,64 @@ export async function chatTurn(ctx: AiCtx, userId: string, b: { message: string;
       const info = providerInfo(c.provider)!
       const cc = conn
       // Every request below (each tool-loop step included) reserves budget first.
-      const chatFn = meteredChat(ctx, userId, c, req => chat(cc, { ...req, timeoutMs: 60_000 }))
+      const chatFn = meteredChat(ctx, userId, c, req => chat(cc, { ...req, timeoutMs: info.local ? 30_000 : 12_000 }))
       const caps = (c.capabilities ?? {}) as { tools?: boolean; json?: boolean }
       const canTools = info.tools && c.capabilityLevel === 'FULL' && caps.tools === true
       const canJson = c.capabilityLevel === 'FULL' && caps.json === true
       // Portfolio context (tools that read accounts, and the conversation history) only for authorised providers.
       const histFor = c.portfolioAccess ? hist : []
-      const toolDefs = c.portfolioAccess ? TOOL_DEFS : TOOL_DEFS.filter(t => MARKET_ONLY_TOOLS.includes(t.name))
+      const preparesOrder = /\b(?:buy|sell|long|short|enter|purchase|place|close|reduce|stop[- ]?loss|take[- ]?profit|protect|prepare|preview)\b/i.test(text)
+        || /\b(?:put|allocate|invest)\b.{0,60}\b(?:bucks|dollars?|usd|usdt)\b/i.test(text) || /खरीद|बेच|बाय|सेल/.test(text)
+      const toolDefs = TOOL_DEFS.filter(t => (ctx.research?.enabled || !['research_market', 'market_brief'].includes(t.name))
+        && (c.portfolioAccess || MARKET_ONLY_TOOLS.includes(t.name))
+        && (!publicResearch || MARKET_ONLY_TOOLS.includes(t.name))
+        && (preparesOrder || !['prepare_trade', 'prepare_position_close', 'prepare_protection'].includes(t.name)))
       const notes = [...errors.length ? [errors.join('; ')] : [], ...c.portfolioAccess ? [] : [`${c.label} is not authorised for portfolio data; only public market data was shared with it`]]
       const fb = notes.length ? notes.join('. ') : null
+      // Local models can use the compact research contract without receiving the full tool catalogue.
+      if (caps.json && ctx.research?.enabled && (b.preferAi || publicResearch) && !preparesOrder && (info.local || !canTools)) {
+        const classified = await chatFn({ model: c.model, json: true, jsonSchema: marketInterpretationSchema, temperature: 0, maxTokens: 96,
+          messages: [{ role: 'system', content: marketInterpretationPrompt(marketContext) }, { role: 'user', content: text.slice(0, 750) }] })
+        const intent = interpretMarketJson(classified.text)
+        const meta = { engine: 'llm' as const, provider: c.provider, model: c.model, fallback: fb, usage: { ...classified.usage, calls: 1 }, toolCalls: [] }
+        if (intent?.kind === 'research' || intent?.kind === 'brief') {
+          const outcome = intent.kind === 'research'
+            ? await runResearch(ctx.research, userId, resolveMarketTimeframe(text, intent.query, marketContext), marketContext)
+            : await runBrief(ctx.research, userId, intent.query)
+          return done({ ...meta, text: researchSummary(outcome), cards: outcome.card ? [outcome.card] : [] })
+        }
+        if (intent?.kind === 'clarify' && publicResearch) {
+          return done({ ...meta, text: intent.question, cards: [{ kind: 'clarify', data: { question: intent.question } }] })
+        }
+      }
       if (canTools) {
         const r = await runAssistant({ chat: chatFn, model: c.model, history: histFor, user: text, exec: tools.exec, tools: toolDefs, maxTokens: c.maxTokensPerReply, maxSteps: 4 })
+        if (publicResearch || r.cards.some(card => card.kind === 'market' || card.kind === 'market_brief')) {
+          const verified = r.cards.find(card => card.kind === 'market' || card.kind === 'market_brief' || card.kind === 'clarify' || card.kind === 'info')
+          if (verified) {
+            const result = verified.kind === 'clarify' ? { question: String(verified.data.question) } : verified.kind === 'info' ? { error: String(verified.data.message) } : {}
+            return done({ text: researchSummary({ result, card: verified }), cards: [verified], engine: 'llm', provider: c.provider, model: c.model, fallback: fb, usage: r.usage, toolCalls: r.toolCalls })
+          }
+          const grounded = await fallback()
+          if (grounded) return done({ ...grounded, engine: 'deterministic', provider: c.provider, model: c.model, fallback: 'The model did not return verified CoinGecko data.', usage: r.usage, toolCalls: r.toolCalls })
+        }
         return done({ text: r.text, cards: r.cards, engine: 'llm', provider: c.provider, model: c.model, fallback: fb, usage: r.usage, toolCalls: r.toolCalls })
+      }
+      if (publicResearch) {
+        const grounded = await fallback()
+        if (grounded) return done({ ...grounded, engine: 'deterministic', provider: null, model: null, fallback: 'The configured provider has not passed the tool-calling test.', usage: null, toolCalls: [] })
       }
       if (canJson) {
         const li = await llmIntent(chatFn, c.model, text)
-        const intent = coerceIntent(li.raw)
+        let intent = coerceIntent(li.raw)
+        if (!preparesOrder && (intent.type === 'PREPARE_TRADE' || intent.type === 'PREPARE_CLOSE' || intent.type === 'PREPARE_PROTECT')) intent = { type: 'CLARIFY', question: 'What action would you like HELM to prepare?', options: [] }
         // Tool results are shown to the user only; nothing from the account is sent back to the model.
         const h = await handleIntent(ctx, userId, intent, (n, a) => tools.exec(n, a), tools)
         return done({ ...h, engine: 'llm', provider: c.provider, model: c.model, fallback: fb, usage: { ...li.usage, calls: 1 }, toolCalls: [] }, intent)
       }
       // LIMITED / UNTESTED model: it never drives actions. Structured commands use the no-LLM parser; otherwise answer only.
       const limitedWhy = c.capabilityLevel === 'UNTESTED' ? `${c.label} has not passed HELM's capability test yet` : `${c.label} failed the tool-calling/structured-intent probe`
+      det = await fallback()
       if (det) return done({ text: det.text, cards: det.cards, engine: 'deterministic', provider: null, model: null, fallback: `${limitedWhy}: actions use the structured parser`, usage: null, toolCalls: [] }, det.intent)
       const r = await chatFn({ model: c.model, maxTokens: c.maxTokensPerReply, messages: [{ role: 'system', content: LIMITED_PROMPT }, ...histFor, { role: 'user', content: text }] })
       return done({ text: r.text.trim() || 'No answer.', cards: [], engine: 'llm', provider: c.provider, model: c.model, fallback: `${limitedWhy}: answer only, no actions${fb ? `. ${fb}` : ''}`, usage: { ...r.usage, calls: 1 }, toolCalls: [] })
@@ -517,6 +714,7 @@ export async function chatTurn(ctx: AiCtx, userId: string, b: { message: string;
   }
   // Every provider failed → deterministic fallback; never a guessed action.
   const msg = `AI unavailable (${errors.join('; ')}).`
+  det = await fallback()
   if (det) return done({ text: `${msg} Used structured parsing instead: ${det.text}`, cards: det.cards, engine: 'deterministic', provider: null, model: null, fallback: msg, usage: null, toolCalls: [] }, det.intent)
   return done({ text: `${msg} ${NO_AI_HELP}`, cards: [], engine: 'deterministic', provider: null, model: null, fallback: msg, usage: null, toolCalls: [] })
 }

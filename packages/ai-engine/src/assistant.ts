@@ -7,9 +7,10 @@ import { TEMPLATES, buildFromTemplate, templateById } from '@helm/agent-engine'
 import type { AgentSpec } from './intents'
 import { AiError, type ChatMessage, type ChatRequest, type ChatResult, type ToolCall, type ToolDef } from './providers'
 
-export const SYSTEM_PROMPT = `You are HELM Intelligence, the assistant inside HELM — a trading cockpit for DEMO, paper and simulated crypto accounts.
+export const SYSTEM_PROMPT = `You are HELM Intelligence, a crypto research and account assistant. Market research requires no exchange connection. Order previews are limited to DEMO, paper and simulated accounts.
 Rules you must follow:
 - You can read the user's HELM data only through the provided tools. Never invent balances, prices or positions; call a tool.
+- For independent cryptocurrency research, charts, comparisons and indicators, use research_market when offered. Use market_brief for aggregate market, trending, sector, mover and derivatives views. If a tool needs clarification, repeat its question and wait.
 - You can PREPARE a trade preview or an agent DRAFT with tools, and PROPOSE pausing/resuming/editing an agent. You cannot place, confirm or execute orders, activate, pause, resume or edit agents yourself, change risk limits, move or withdraw funds. The user confirms everything in HELM.
 - Never ask for passwords, 2FA codes, recovery phrases, private keys or withdrawal permissions. Real-money trading is disabled.
 - If a request is ambiguous (missing asset, size, side or account), ask one short clarifying question.
@@ -20,23 +21,27 @@ Rules you must follow:
 
 const obj = (properties: Record<string, unknown>, required: string[] = []) => ({ type: 'object', properties, required, additionalProperties: false })
 export const TOOL_DEFS: ToolDef[] = [
-  { name: 'get_portfolio', description: 'Portfolio summary across the user\'s connected demo/simulated accounts: net value, PnL, exposure, accounts.', parameters: obj({}) },
+  { name: 'get_portfolio', description: 'Portfolio net value, PnL, exposure and account environments. Filter by provider or exact account alias when requested.', parameters: obj({ account: { type: 'string' } }) },
+  { name: 'get_balances', description: 'Balances grouped by account and asset. Use an asset symbol and/or account filter when requested.', parameters: obj({ account: { type: 'string' }, asset: { type: 'string' } }) },
   { name: 'get_positions', description: 'Open positions and protective stops.', parameters: obj({ account: { type: 'string', description: 'optional account name filter' } }) },
   { name: 'get_price', description: 'Latest public market price for an asset (USDT).', parameters: obj({ asset: { type: 'string', description: 'e.g. BTC' } }, ['asset']) },
+  { name: 'research_market', description: 'CoinGecko overview, price history, OHLC candles, comparison or deterministic indicators. Use an asset name, symbol, CoinGecko ID or platform:contract address. "it" refers to the first previously discussed asset and "them" to the earlier comparison. Omit days to reuse the timeframe.', parameters: obj({ view: { type: 'string', enum: ['overview', 'chart', 'candles', 'compare', 'analysis'] }, assets: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 2 }, days: { type: 'integer', enum: [1, 7, 30, 90, 365] } }, ['view', 'assets']) },
+  { name: 'market_brief', description: 'Market-wide metrics, trending searches, category performance, top 24h movers, derivative funding and open interest, or GeckoTerminal liquidity. For liquidity, require the GeckoTerminal network ID and exact contract address.', parameters: obj({ scope: { type: 'string', enum: ['global', 'trending', 'categories', 'movers', 'derivatives', 'liquidity'] }, network: { type: 'string' }, address: { type: 'string' } }, ['scope']) },
   { name: 'get_risk', description: 'Shield risk summary: unprotected positions, largest exposure, liquidation distances.', parameters: obj({}) },
   { name: 'list_agents', description: 'The user\'s HELM agents with status and last evaluation.', parameters: obj({}) },
   { name: 'explain_agent', description: 'Why an agent did or did not trigger (latest evaluation trace).', parameters: obj({ agent: { type: 'string', description: 'agent name or id' } }, ['agent']) },
-  { name: 'prepare_trade', description: 'PREPARE (not place) a market order preview the user must confirm in HELM.', parameters: obj({ side: { type: 'string', enum: ['BUY', 'SELL'] }, asset: { type: 'string' }, notional_usd: { type: 'number' }, product: { type: 'string', enum: ['spot', 'perp'] }, leverage: { type: 'number' }, stop_pct: { type: 'number' }, account: { type: 'string' } }, ['side', 'asset', 'notional_usd']) },
-  { name: 'prepare_protection', description: 'PREPARE a reduce-only protective stop preview for an open position (user confirms).', parameters: obj({ asset: { type: 'string' }, stop_pct: { type: 'number' } }, ['stop_pct']) },
+  { name: 'prepare_trade', description: 'Prepare an entry preview. Supply one size: notional_usd for total order value, margin_usd for explicitly requested margin on a leveraged perpetual, or quantity in asset units. Supply limit_price for a limit order.', parameters: obj({ side: { type: 'string', enum: ['BUY', 'SELL'] }, asset: { type: 'string' }, notional_usd: { type: 'number' }, margin_usd: { type: 'number' }, quantity: { type: 'number' }, limit_price: { type: 'number' }, product: { type: 'string', enum: ['spot', 'perp'] }, leverage: { type: 'number' }, stop_pct: { type: 'number' }, account: { type: 'string' } }, ['side', 'asset']) },
+  { name: 'prepare_position_close', description: 'Prepare a reduce-only preview for one existing perpetual position. Use fraction between 0 and 1; use 1 only when the user requests a full close.', parameters: obj({ asset: { type: 'string' }, fraction: { type: 'number' }, side: { type: 'string', enum: ['LONG', 'SHORT'] }, account: { type: 'string' } }, ['asset', 'fraction']) },
+  { name: 'prepare_protection', description: 'Prepare a reduce-only protective stop preview. Provide the explicit stop price or the percentage from the current reference.', parameters: obj({ asset: { type: 'string' }, stop_pct: { type: 'number' }, stop_price: { type: 'number' } }) },
   { name: 'draft_agent', description: `Create a DRAFT HELM agent from a template for the user to review and approve (never activates it). Use this whenever the user asks to watch, monitor, alert, notify or keep an eye on something, or to set up an agent. Templates (category: id{params}): ${TEMPLATES.map(t => `${t.category}:${t.id}{${t.params.map(x => x.key).filter(k => k !== 'timeframe').join(',')}}`).join(', ')}. price_threshold direction is 1 (above) or -1 (below).`, parameters: obj({ name: { type: 'string' }, category: { type: 'string', enum: ['sentinel', 'strategy', 'guardian', 'portfolio'] }, templateId: { type: 'string', enum: TEMPLATES.map(t => t.id) }, params: { type: 'object' }, asset: { type: 'string' }, product: { type: 'string', enum: ['spot', 'perp'] }, timeframe: { type: 'string', enum: ['1m', '5m', '15m', '1h', '4h', '1d'] }, mode: { type: 'string', enum: ['monitor', 'advisory', 'approval', 'simulation'] }, side: { type: 'string', enum: ['BUY', 'SELL'] }, notionalUsd: { type: 'number' }, stopLossPct: { type: 'number' } }, ['category', 'templateId']) },
   { name: 'propose_agent_change', description: 'PROPOSE pausing, resuming or editing one agent (by name) or pausing "all". This changes NOTHING: it shows the user a confirmation card; only the user\'s own tap in HELM (companion or glasses) changes the agent.', parameters: obj({ agent: { type: 'string', description: 'agent name or "all"' }, action: { type: 'string', enum: ['pause', 'resume', 'edit'] } }, ['agent', 'action']) },
 ]
 /** Tools a provider WITHOUT portfolio access may use: public market data only (no account, position or agent data). */
-export const MARKET_ONLY_TOOLS = ['get_price']
+export const MARKET_ONLY_TOOLS = ['get_price', 'research_market', 'market_brief']
 /** Names that must never exist as tools (asserted in tests). */
 export const FORBIDDEN_TOOLS = ['confirm_trade', 'execute_order', 'place_order', 'activate_agent', 'pause_agent', 'resume_agent', 'edit_agent', 'disable_agent', 'withdraw', 'transfer', 'set_limits', 'enable_live_trading']
 
-export interface Card { kind: 'preview' | 'agent_draft' | 'agent_control' | 'clarify' | 'info'; data: Record<string, unknown> }
+export interface Card { kind: 'preview' | 'agent_draft' | 'agent_control' | 'clarify' | 'info' | 'market' | 'market_brief' | 'price_alert'; data: Record<string, unknown> }
 export interface ToolOutcome { result: unknown; card?: Card }
 export type ToolExec = (name: string, args: Record<string, unknown>) => Promise<ToolOutcome>
 export type ChatFn = (req: ChatRequest) => Promise<ChatResult>
@@ -70,9 +75,10 @@ export async function runAssistant(o: { chat: ChatFn; model: string; history: Ch
 
 /** JSON-mode intent parse (used for voice / G2 where a single structured action is needed). */
 export const INTENT_PROMPT = `Convert the user's request into ONE JSON object matching this TypeScript type, nothing else:
-{type:"QUERY_PORTFOLIO"}|{type:"QUERY_POSITIONS",accountHint?:string}|{type:"QUERY_PRICE",asset:string}|{type:"QUERY_RISK"}|{type:"QUERY_AGENTS"}|{type:"QUERY_ACTIVITY"}|
-{type:"PREPARE_TRADE",side:"BUY"|"SELL",asset:string,notionalUsd?:number,quantity?:number,product?:"spot"|"perp",leverage?:number,stopPct?:number,accountHint?:string}|
-{type:"PREPARE_PROTECT",asset?:string,stopPct:number}|{type:"CREATE_AGENT",spec:{name?:string,category:"sentinel"|"strategy"|"guardian"|"portfolio",templateId:string,params:object,asset:string|null,product:"spot"|"perp",timeframe:"1m"|"5m"|"15m"|"1h"|"4h"|"1d",mode:"monitor"|"advisory"|"approval"|"simulation",side?:"BUY"|"SELL",notionalUsd?:number}}|
+{type:"QUERY_PORTFOLIO",accountHint?:string}|{type:"QUERY_BALANCE",accountHint?:string,asset?:string}|{type:"QUERY_POSITIONS",accountHint?:string}|{type:"QUERY_PRICE",asset:string}|{type:"QUERY_RISK"}|{type:"QUERY_AGENTS"}|{type:"QUERY_ACTIVITY"}|
+{type:"PREPARE_TRADE",side:"BUY"|"SELL",asset:string,notionalUsd?:number,quantity?:number,product?:"spot"|"perp",leverage?:number,stopPct?:number,limitPrice?:number,accountHint?:string}|
+{type:"PREPARE_CLOSE",asset:string,fraction:number,side?:"LONG"|"SHORT",accountHint?:string}|
+{type:"PREPARE_PROTECT",asset?:string,stopPct?:number,stopPrice?:number}|{type:"CREATE_AGENT",spec:{name?:string,category:"sentinel"|"strategy"|"guardian"|"portfolio",templateId:string,params:object,asset:string|null,product:"spot"|"perp",timeframe:"1m"|"5m"|"15m"|"1h"|"4h"|"1d",mode:"monitor"|"advisory"|"approval"|"simulation",side?:"BUY"|"SELL",notionalUsd?:number}}|
 {type:"PAUSE_AGENT",agent:string}|{type:"RESUME_AGENT",agent:string}|{type:"EXPLAIN_AGENT",agent:string}|{type:"CLARIFY",question:string,options:string[]}|{type:"ANSWER",text:string}|{type:"UNKNOWN",reason:string}
 Templates for agents: price_threshold{level,direction:1|-1}, pct_move{pct,period}, rsi_threshold{period,level}, ema_crossover{fast,slow}, ma_crossover{fast,slow}, macd_crossover{}, missing_stop{stopPct}, drawdown{pct}, liquidation_proximity{pct}.
 Never invent missing sizes or accounts: use CLARIFY. Assets are tickers like BTC, ETH, SOL.`

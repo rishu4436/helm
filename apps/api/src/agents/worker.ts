@@ -11,13 +11,16 @@ import { FEE_ASSUMPTION } from '../engine/market'
 import { loadAccount } from '../engine/accounts'
 import { refreshOrder } from '../engine/trade'
 import { emitPulse } from '../engine/pulse'
+import { evaluatePriceAlerts } from '../engine/market-alerts'
+import type { CoinGecko } from '../engine/coingecko'
+import { createResearch } from '../engine/coingecko-quota'
 import { accountMetrics, type AccountMetrics } from './account-metrics'
 import { MarketDataService, isMdProvider, type MarketRef } from './market-data'
 import { deliverPending, notify, pollTelegramLinks } from './notify'
 import { agentView, decision, freshPreview, killSwitch, type AgentCtx, type AgentStateJson, type SimLedger, type StoredTicket } from './service'
 
 export const WORKER_VERSION = 'agents-1.0.0'
-export interface WorkerOptions { workerId?: string; mode?: 'inline' | 'standalone' | 'test'; tickMs?: number; batch?: number; perUser?: number; leaseMs?: number; concurrency?: number; md?: MarketDataService; now?: () => number; log?: (msg: string, o?: Record<string, unknown>) => void; beforeCommit?: (agentId: string, what: 'trigger' | 'proposal' | 'sim') => Promise<void> | void }
+export interface WorkerOptions { workerId?: string; mode?: 'inline' | 'standalone' | 'test'; tickMs?: number; batch?: number; perUser?: number; leaseMs?: number; concurrency?: number; md?: MarketDataService; research?: CoinGecko; now?: () => number; log?: (msg: string, o?: Record<string, unknown>) => void; beforeCommit?: (agentId: string, what: 'trigger' | 'proposal' | 'sim') => Promise<void> | void }
 
 type AgentRow = Awaited<ReturnType<PrismaClient['agent']['findUniqueOrThrow']>>
 /** The agent was paused / edited / disabled, or this worker lost its lease, while it was being evaluated. Nothing is committed. */
@@ -46,13 +49,16 @@ export class AgentWorker {
   private startedAt = new Date()
   private lastHousekeeping = 0
   private lastTelegram = 0
-  readonly stats = { ticks: 0, claimed: 0, evaluations: 0, triggers: 0, proposals: 0, errors: 0, lastTickMs: 0, maxTickMs: 0, killSwitch: false }
-  private readonly o: Required<Omit<WorkerOptions, 'md' | 'workerId' | 'beforeCommit'>>
+  private lastPriceAlertCheck = 0
+  private readonly research: CoinGecko
+  readonly stats = { ticks: 0, claimed: 0, evaluations: 0, triggers: 0, proposals: 0, priceAlerts: 0, priceAlertErrors: 0, errors: 0, lastTickMs: 0, maxTickMs: 0, killSwitch: false }
+  private readonly o: Required<Omit<WorkerOptions, 'md' | 'workerId' | 'beforeCommit' | 'research'>>
   private readonly beforeCommit: WorkerOptions['beforeCommit']
 
   constructor(private readonly ctx: AgentCtx, opts: WorkerOptions = {}) {
     this.id = opts.workerId ?? `${hostname()}-${process.pid}-${randomBytes(3).toString('hex')}`
     this.md = opts.md ?? new MarketDataService(undefined, ctx.prisma)
+    this.research = opts.research ?? createResearch(ctx.prisma)
     this.beforeCommit = opts.beforeCommit
     this.o = { mode: opts.mode ?? 'standalone', tickMs: opts.tickMs ?? 5000, batch: opts.batch ?? 25, perUser: opts.perUser ?? 3, leaseMs: opts.leaseMs ?? 90_000, concurrency: opts.concurrency ?? 4, now: opts.now ?? Date.now, log: opts.log ?? ((m, x) => console.log(JSON.stringify({ t: new Date().toISOString(), worker: this.id, msg: m, ...x }))) }
   }
@@ -101,6 +107,11 @@ export class AgentWorker {
       const ids = await this.claim()
       this.stats.claimed += ids.length
       for (let i = 0; i < ids.length; i += this.o.concurrency) await Promise.all(ids.slice(i, i + this.o.concurrency).map(id => this.runAgent(id)))
+      if (this.research.enabled && this.o.now() - this.lastPriceAlertCheck >= 15_000) {
+        this.lastPriceAlertCheck = this.o.now()
+        try { this.stats.priceAlerts += await evaluatePriceAlerts(this.prisma, this.research, this.now()) }
+        catch { this.stats.priceAlertErrors++ }
+      }
       if (Date.now() - this.lastTelegram > 30_000) { this.lastTelegram = Date.now(); await pollTelegramLinks(this.prisma).catch(() => 0) }
       await deliverPending(this.prisma).catch(() => null)
       if (Date.now() - this.lastHousekeeping > 60_000) { this.lastHousekeeping = Date.now(); await this.housekeeping().catch(e => this.o.log('housekeeping failed', { error: (e as Error).message })) }

@@ -3,7 +3,7 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { api, ApiError, setToken } from '@/lib/api'
 
-export function TryDemoButton({ className = 'btn btn-amber', label = 'Try the demo', to = '/dashboard', testId = 'try-demo' }: { className?: string; label?: string; to?: string; testId?: string }) {
+export function TryDemoButton({ className = 'btn btn-amber', label = 'Try the demo', to = '/ask', testId = 'try-demo' }: { className?: string; label?: string; to?: string; testId?: string }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)

@@ -24,8 +24,9 @@ import { usdOf } from '../ux/format'
 import { EXPLAIN, term } from '../ux/terms'
 import * as M from '../ux/model'
 import type { AskResult, AgentSummary, HelmBackend, VoiceContext, VoiceResult } from './backend'
+import type { MarketBrief, MarketCard } from '@helm/shared'
 
-export type Input = { kind: 'tap'; index?: number; name?: string; source: 'list' | 'text' | 'sys' } | { kind: 'double' } | { kind: 'swipe'; dir: 'up' | 'down' }
+export type Input = { kind: 'tap'; index?: number; name?: string; source: 'list' | 'text' | 'sys' } | { kind: 'double' } | { kind: 'swipe'; dir: 'up' | 'down' } | { kind: 'hold' } | { kind: 'release' }
 export interface Host {
   render(spec: ScreenSpec): Promise<RenderAck>
   exit(): void
@@ -143,6 +144,15 @@ export class Controller {
     this.lastInputAt = this.now()
     const v = this.view
     if (!v) return
+    if (e.kind === 'release') {
+      if (this.askRecording?.hold) return this.finishAskRecording(false)
+      return
+    }
+    if (e.kind === 'hold') {
+      if (this.host.mic && !this.busy && !v.transient && !v.proposal && !v.confirm) return this.askListen(true)
+      return
+    }
+    if (e.kind === 'double' && this.askRecording) return this.finishAskRecording(true)
     if (this.busy) {
       if (e.kind === 'double' && v.name === 'loading') { this.loadSeq++; this.busy = false; this.log('load canceled'); return this.back() }
       this.stats.ignoredBusy++; this.log(`input ignored (busy) ${e.kind}`); return
@@ -293,6 +303,7 @@ export class Controller {
       case 'trade': return this.openBuilder({ orderType: 'MARKET', origin: 'manual', answered: [] })
       case 'activity': return this.openActivity()
       case 'deck': return this.push(this.deckView(0))
+      case 'ask': return this.askListen()
       case 'voice': return this.listen()
       case 'more': return this.push(this.moreView())
       case 'practice': return this.startPractice()
@@ -1050,31 +1061,55 @@ export class Controller {
   // ---------------- ASK HELM (G2 conversation) ----------------
   /** Conversation context survives follow-ups; it resets after 10 min idle or "New conversation". */
   private askConv: { id: string | null; at: number } = { id: null, at: 0 }
+  private askRecording: { hold: boolean; ready: Promise<boolean>; outcome: 'pending' | 'send' | 'cancel' } | null = null
   private askConvId() { return this.now() - this.askConv.at > 600_000 ? null : this.askConv.id }
-  async askListen(): Promise<unknown> {
-    const examples = ["What's my portfolio worth?", 'Alert me when ETH drops below 2500', 'Buy 50 dollars of BTC', 'Pause all agents']
+  async askListen(hold = false): Promise<unknown> {
+    if (this.askRecording) return
+    const examples = ["Show me Bitcoin's seven-day chart", 'Analyse ASTER', "What's my portfolio worth?", 'Alert me when ETH drops below 2500']
     if (!this.host.mic) {
       const items: MenuItem[] = examples.map(e => ({ id: 'say', ref: e, label: `"${e}"` }))
       items.push({ id: 'back', label: 'Back' })
       return this.push({ name: 'ask-examples', items, build: () => V.listScreen('ask-examples', 'ASK HELM', 'typed', items, this.ctx, 'No microphone here: pick a phrase'), onItem: it => (it.id === 'back' ? this.back() : this.ask({ transcript: it.ref! })) })
     }
-    const ok = await this.host.mic.start()
-    this.log(`ask mic ${ok ? 'open' : 'unavailable'}`)
     const started = this.now()
-    let done = false
-    const finish = async () => {
-      if (done) return
-      done = true
-      const audio = await this.host.mic!.stop()
-      return this.ask(audio ?? { audioBase64: 'AA==', sampleRate: 16000 })
-    }
+    const recording = { hold, ready: this.host.mic.start().catch(() => false), outcome: 'pending' as 'pending' | 'send' | 'cancel' }
+    this.askRecording = recording
+    let ready = false
     const v: View = {
-      name: 'ask-listening', transient: true, build: () => V.askListeningScreen(Math.round((this.now() - started) / 1000), examples[0]!),
-      tickMs: 1000, onTick: () => (this.now() - started >= 10000 ? finish() : this.redraw()),
-      onTap: finish, onBack: async () => { done = true; await this.host.mic!.stop(); await this.back(); return true },
+      name: 'ask-listening', transient: true, build: () => V.askListeningScreen(Math.floor((this.now() - started) / 1000), hold, ready),
+      tickMs: 1000, onTick: () => (this.now() - started >= 12_000 ? this.finishAskRecording(false) : this.redraw()),
+      onTap: () => { if (!hold) return this.finishAskRecording(false) },
     }
     if (this.view && !this.view.transient) this.stack.push(this.view)
-    return this.show(v)
+    await this.show(v)
+    ready = await recording.ready
+    if (this.askRecording !== recording || recording.outcome !== 'pending') return
+    if (!ready) return this.finishAskRecording(false)
+    if (this.view === v) return this.redraw()
+  }
+
+  async cancelVoice() {
+    if (this.askRecording) return this.finishAskRecording(true)
+    if (this.view?.name === 'loading' && this.busy) { this.loadSeq++; this.busy = false; return this.back() }
+  }
+
+  private async finishAskRecording(cancel: boolean): Promise<unknown> {
+    const recording = this.askRecording
+    if (!recording) return
+    if (recording.outcome !== 'pending') {
+      if (cancel) recording.outcome = 'cancel'
+      return
+    }
+    recording.outcome = cancel ? 'cancel' : 'send'
+    this.clearTick()
+    const ready = await recording.ready
+    const audio = await this.host.mic!.stop().catch(() => null)
+    this.askRecording = null
+    if (recording.outcome === 'cancel') return this.back()
+    if (!ready || !audio?.audioBase64) {
+      return this.replace(this.recoveryView('ASK HELM', ready ? 'No speech was captured. Hold the touchpad and speak, or type in the companion.' : 'Microphone unavailable. Check Even App permissions and try again.', [{ id: 'back', label: 'Back' }]))
+    }
+    return this.ask(audio)
   }
   /** Typed or spoken question → server (deterministic or the user's own AI) → answer + the next safe step. */
   async ask(input: { transcript?: string; audioBase64?: string; sampleRate?: number }): Promise<unknown> {
@@ -1082,14 +1117,34 @@ export class Controller {
     try { r = await this.load('Thinking', () => this.backend.ask(input, this.askConvId())) } catch (e) { if (e instanceof Canceled) return; return this.fail('ASK HELM', e) }
     if (r.needsTyping) return this.push(this.recoveryView('ASK HELM', r.message ?? 'Speech-to-text unavailable', [{ id: 'retry', label: 'Try again' }, { id: 'back', label: 'Back' }], { onItem: it => (it.id === 'retry' ? this.askListen() : this.back()) }))
     this.askConv = { id: r.conversationId, at: this.now() }
-    this.log(`ask "${(r.transcript ?? input.transcript ?? '').slice(0, 40)}" → ${r.engine}${r.cards.length ? ` [${r.cards.map(c => c.kind).join(',')}]` : ''}`)
-    return this.push(this.askAnswerView(r))
+    this.log(`ask completed with ${r.engine}`)
+    const market = V.asMarketCard(r)
+    const brief = V.asMarketBrief(r)
+    if (!market && !brief) return this.push(this.askAnswerView(r))
+    await this.push(this.askAnswerView(r))
+    if (market) return this.push(this.marketDetails(market))
+    return this.push(this.marketBriefDetails(brief!))
   }
   private askAnswerView(r: AskResult): View {
     const items = V.askItems(r)
     return {
       name: 'ask-answer', items, build: () => V.askAnswerScreen(r, items, this.ctx),
       onItem: async it => {
+        if (it.id === 'enable-price-alert') {
+          const draft = r.cards.find(card => card.kind === 'price_alert')?.data
+          if (!draft || !this.backend.enablePriceAlert || (draft.direction !== 'above' && draft.direction !== 'below')) return
+          await this.load('Enabling alert', () => this.backend.enablePriceAlert!({ assetId: String(draft.assetId), direction: draft.direction, thresholdUsd: Number(draft.thresholdUsd) }))
+          return this.replace(this.infoView('price-alert-enabled', 'PRICE ALERT ENABLED', 'CoinGecko', 'HELM will send one in-app alert when the threshold is met.', [{ id: 'back', label: 'Back' }]))
+        }
+        if (it.id === 'market-choice' && it.ref) return this.ask({ transcript: it.ref })
+        if (it.id === 'market') {
+          const market = V.asMarketCard(r)
+          if (market) return this.push(this.marketDetails(market))
+        }
+        if (it.id === 'market-brief') {
+          const brief = V.asMarketBrief(r)
+          if (brief) return this.push(this.marketBriefDetails(brief))
+        }
         if (it.id === 'review') { const p = r.cards.find(c => c.kind === 'preview')?.data.preview as PreviewResp | undefined; return p ? this.runPreview(async () => p, null) : undefined }
         if (it.id === 'approve' || it.id === 'draft') {
           const d = r.cards.find(c => c.kind === 'agent_draft')!.data
@@ -1115,6 +1170,23 @@ export class Controller {
         return this.back()
       },
     }
+  }
+
+  private marketDetails(market: MarketCard): View {
+    let page = 0
+    const total = Math.ceil(market.series.flatMap(s => s.metrics).length / 4)
+    return { name: 'ask-market', build: () => V.askMarketScreen(market, this.ctx, page), onTap: () => this.back(), onSwipe: direction => {
+      page = Math.max(0, Math.min(total, page + (direction === 'down' ? 1 : -1)))
+      return this.redraw()
+    } }
+  }
+
+  private marketBriefDetails(brief: MarketBrief): View {
+    let index = 0
+    return { name: 'ask-market-brief', build: () => V.askMarketBriefScreen(brief, this.ctx, index), onTap: () => this.back(), onSwipe: direction => {
+      index = Math.max(0, Math.min(brief.rows.length - 1, index + (direction === 'down' ? 1 : -1)))
+      return this.redraw()
+    } }
   }
 
   // ---------------- VOICE ----------------

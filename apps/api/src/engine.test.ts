@@ -101,6 +101,30 @@ describe('trade engine: preview → confirm → simulated submit → receipt', (
     expect(await prisma.order.count()).toBe(0)
   })
 
+  it('binds a wearable preview to its paired device and rejects voice confirmation', async () => {
+    const owner = await register('paired@helm.test')
+    const accountId = await simAccount(owner)
+    async function pair() {
+      const p = (await app.inject({ method: 'POST', url: '/v1/pairing/start' })).json()
+      const approval = await app.inject({ method: 'POST', url: '/v1/pairing/approve', headers: H(owner), payload: { code: p.code } })
+      expect(approval.statusCode, approval.body).toBe(200)
+      const claim = await app.inject({ method: 'POST', url: '/v1/pairing/claim', payload: { pairingId: p.pairingId, pollSecret: p.pollSecret } })
+      expect(claim.statusCode, claim.body).toBe(200)
+      return claim.json().deviceToken as string
+    }
+    const device = await pair(), other = await pair()
+    const p = await preview(device, { accountId, asset: 'BTC', product: 'spot', side: 'BUY', notional: '50' })
+    expect(p.statusCode, p.body).toBe(200)
+    const order = p.json()
+    expect((await confirm(owner, order)).statusCode).toBe(404)
+    expect((await confirm(other, order)).statusCode).toBe(404)
+    const voice = await app.inject({ method: 'POST', url: '/v1/trade/confirm', headers: H(device),
+      payload: { proposalId: order.proposalId, confirmToken: order.confirmToken, idempotencyKey: 'voice-check-0001', via: 'voice' } })
+    expect(voice.json().error.code).toBe('PHYSICAL_CONFIRMATION_REQUIRED')
+    expect(await prisma.order.count()).toBe(0)
+    expect((await confirm(device, order)).json().receipt.status).toBe('FILLED')
+  })
+
   it('blocks on Shield policy (no token issued) and on a material price move at confirm', async () => {
     const t = await register('e@helm.test'); const acct = await simAccount(t)
     const big = (await preview(t, { accountId: acct, asset: 'BTC', product: 'spot', side: 'BUY', notional: '5000' })).json()

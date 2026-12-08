@@ -5,7 +5,7 @@ import { ENVIRONMENT_LABEL, dec, type ProviderId, type TradeIntent } from '@helm
 import { RiskPolicySchema, compass, scenario } from '@helm/risk-engine'
 import { rank, type PulseEventInput } from '@helm/pulse'
 import { toJsonSafe } from '@helm/portfolio'
-import { parseIntent, resolveAccount, sttFromEnv, type ResolvableAccount } from '@helm/voice-engine'
+import { parseIntent, resolveAccount, realSttFromEnv, type ResolvableAccount } from '@helm/voice-engine'
 import { userStt } from '../ai/service'
 import { resolveContextual, type VCtx } from '@helm/voice-engine/context'
 import { requireUser, requireUserOrDevice } from '../auth'
@@ -69,7 +69,7 @@ export const engineRoutes = (ctx: AppCtx): FastifyPluginAsync => async app => {
       if (!a) throw Object.assign(new Error('Account not found'), { statusCode: 404 })
       instrumentId = instrumentIdFor(a.provider as ProviderId, a.environment, t.asset!.toUpperCase(), t.product ?? (a.accountType === 'futures_usdm' ? 'perp' : 'spot'))
     }
-    const r = await previewTrade(ectx, req.userId!, { ...t, instrumentId })
+    const r = await previewTrade(ectx, req.userId!, { ...t, instrumentId }, req.deviceId)
     await audit(prisma, { userId: req.userId, actor: req.deviceId ? 'device' : 'user', action: 'trade.previewed', subject: r.proposalId, detail: { verdict: (r.risk as { verdict: string }).verdict } })
     return send(r)
   })
@@ -77,7 +77,7 @@ export const engineRoutes = (ctx: AppCtx): FastifyPluginAsync => async app => {
   // Trade-to-Protect recovery: preview a reduce-only stop for a position that has none. Confirm via /v1/trade/confirm.
   app.post('/v1/protection/preview', { preHandler: any, config: ctx.rl(60) }, async req => {
     const t = ProtectReq.parse(req.body)
-    const r = await previewProtectExisting(ectx, req.userId!, t)
+    const r = await previewProtectExisting(ectx, req.userId!, t, req.deviceId)
     await audit(prisma, { userId: req.userId, actor: req.deviceId ? 'device' : 'user', action: 'protection.previewed', subject: r.proposalId, detail: { instrumentId: t.instrumentId, verdict: (r.risk as { verdict: string }).verdict } })
     return send(r)
   })
@@ -85,7 +85,8 @@ export const engineRoutes = (ctx: AppCtx): FastifyPluginAsync => async app => {
   app.post('/v1/trade/confirm', { preHandler: any, config: ctx.rl(30) }, async req => {
     const c = Confirm.parse(req.body)
     let r: Awaited<ReturnType<typeof confirmTrade>>
-    try { r = await confirmTrade(ectx, req.userId!, c) } finally { invalidatePortfolio(req.userId!) }
+    const via = c.via === 'voice' ? 'voice' : req.deviceId ? 'glasses' : 'companion'
+    try { r = await confirmTrade(ectx, req.userId!, { ...c, via }, req.deviceId) } finally { invalidatePortfolio(req.userId!) }
     await audit(prisma, { userId: req.userId, actor: req.deviceId ? 'device' : 'user', action: 'trade.confirmed', subject: c.proposalId, detail: { orderId: r.receipt.orderId, status: r.receipt.status } })
     // If this preview came from an agent proposal review, record the exchange-verified outcome in the agent's history.
     const agentProposalId = await linkExecution(prisma, req.userId!, c.proposalId, r as unknown as { receipt: Record<string, unknown> }).catch(() => null)
@@ -155,7 +156,7 @@ export const engineRoutes = (ctx: AppCtx): FastifyPluginAsync => async app => {
     const b = z.object({ transcript: z.string().max(500).optional(), audioBase64: z.string().max(4_000_000).optional(), sampleRate: z.number().int().optional(), context: VContext.optional() }).refine(x => x.transcript || x.audioBase64).parse(req.body)
     let transcript = b.transcript ?? '', sttProvider = 'typed', sttLabel: string | null = null, confidence: number | null = null
     if (!b.transcript) {
-      const stt = (await userStt({ prisma, key: ctx.key, adapters: ctx.adapters }, req.userId!)) ?? sttFromEnv()
+      const stt = (await userStt({ prisma, key: ctx.key, adapters: ctx.adapters }, req.userId!)) ?? realSttFromEnv()
       if (!stt) throw Object.assign(new Error('No speech-to-text provider configured'), { statusCode: 422 })
       const t = await stt.transcribe(Buffer.from(b.audioBase64!, 'base64'), { sampleRate: b.sampleRate ?? 16000 })
       transcript = t.text; sttProvider = t.provider; sttLabel = t.label ?? null; confidence = t.confidence

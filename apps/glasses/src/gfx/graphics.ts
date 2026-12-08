@@ -18,6 +18,8 @@ export type Graphic =
   | { kind: 'bars'; rows: Array<{ label: string; value: number | null; note?: string }>; unit: string; max?: number; limit?: number | null; title: string }
   /** Price sparkline from verified candles only. */
   | { kind: 'sparkline'; points: number[]; caption: string }
+  | { kind: 'marketTrend'; series: Array<{ symbol: string; points: Array<[number, number]> }>; caption: string; comparison: boolean }
+  | { kind: 'marketCandles'; rows: Array<[number, number, number, number, number]>; caption: string }
   /** LIQUIDATION — STOP — ENTRY — MARK — TAKE PROFIT on a linear price scale (low price left, high price right). */
   | { kind: 'range'; side: 'LONG' | 'SHORT'; markers: Array<{ kind: RangeMarkerKind; price: number | null }> }
   /** Before/after comparison of one comparable quantity (e.g. BTC exposure USD). */
@@ -76,6 +78,8 @@ export function layoutGraphic(g: Graphic, w: number, h: number): Op[] {
     case 'ribbon': return ribbonOps(g, w, h)
     case 'bars': return barsOps(g, w, h)
     case 'sparkline': return sparkOps(g, w, h)
+    case 'marketTrend': return marketTrendOps(g, w, h)
+    case 'marketCandles': return marketCandleOps(g, w, h)
     case 'range': return rangeOps(g, w, h)
     case 'beforeAfter': return beforeAfterOps(g, w, h)
     case 'meter': return meterOps(g, w, h)
@@ -134,6 +138,49 @@ function barsOps(g: Extract<Graphic, { kind: 'bars' }>, w: number, h: number): O
     const lx = bx + Math.round((g.limit / max) * bw)
     ops.push({ op: 'line', x1: lx, y1: top - 2, x2: lx, y2: h - 2, shade: 15, width: 1, dash: [3, 2] })
   }
+  return ops
+}
+
+function marketTrendOps(g: Extract<Graphic, { kind: 'marketTrend' }>, w: number, h: number): Op[] {
+  const tracks = g.series.filter(s => s.points.length >= 2).map(s => ({
+    ...s,
+    points: s.points.map(([t, p]) => [t, g.comparison ? (p / s.points[0]![1] - 1) * 100 : p] as const),
+  }))
+  const points = tracks.flatMap(s => s.points)
+  if (!points.length) return []
+  const t0 = Math.min(...points.map(([t]) => t)), t1 = Math.max(...points.map(([t]) => t))
+  const lower = Math.min(...points.map(([, p]) => p)), upper = Math.max(...points.map(([, p]) => p))
+  const x = (t: number) => 4 + (t - t0) / Math.max(1, t1 - t0) * (w - 8)
+  const y = (p: number) => upper === lower ? (h - 40) / 2 : 5 + (upper - p) / (upper - lower) * (h - 45)
+  const ops: Op[] = [{ op: 'line', x1: 4, x2: w - 4, y1: h - 38, y2: h - 38, shade: 6, width: 1 }]
+  tracks.forEach((s, i) => {
+    const shade = i ? 9 : 15
+    for (let j = 1; j < s.points.length; j++) {
+      const [a, b] = [s.points[j - 1]!, s.points[j]!]
+      ops.push({ op: 'line', x1: x(a[0]), x2: x(b[0]), y1: y(a[1]), y2: y(b[1]), shade, width: i ? 1 : 2, ...(i ? { dash: [4, 2] } : {}) })
+    }
+    ops.push({ op: 'text', x: 4 + i * Math.floor(w / 2), y: h - 20, text: s.symbol.slice(0, 12), size: 13, shade, align: 'left' })
+  })
+  ops.push({ op: 'text', x: 4, y: h - 3, text: g.caption.slice(0, 32), size: 12, shade: 11, align: 'left' })
+  return ops
+}
+
+function marketCandleOps(g: Extract<Graphic, { kind: 'marketCandles' }>, w: number, h: number): Op[] {
+  const first = g.rows[0], last = g.rows.at(-1)
+  if (!first || !last) return []
+  const low = Math.min(...g.rows.map(c => c[3])), high = Math.max(...g.rows.map(c => c[2]))
+  const base = h - 22
+  const x = (at: number) => 6 + (at - first[0]) / Math.max(1, last[0] - first[0]) * (w - 12)
+  const y = (value: number) => low === high ? base / 2 : base - (value - low) / (high - low) * (base - 6)
+  const width = Math.max(2, Math.min(9, (w - 12) / g.rows.length * .55))
+  const ops: Op[] = []
+  for (const [t, o, h, l, c] of g.rows) {
+    const shade = c >= o ? 15 : 9
+    const center = x(t)
+    ops.push({ op: 'line', x1: center, x2: center, y1: y(h), y2: y(l), shade, width: 1 },
+      { op: 'rect', x: center - width / 2, y: Math.min(y(o), y(c)), w: width, h: Math.max(1, Math.abs(y(o) - y(c))), shade, style: c >= o ? 'fill' : 'stroke' })
+  }
+  ops.push({ op: 'text', x: 4, y: h - 3, text: g.caption.slice(0, 34), size: 12, shade: 11, align: 'left' })
   return ops
 }
 
@@ -229,6 +276,8 @@ export function altText(g: Graphic): string {
     case 'ribbon': { const s = ribbonShares(g.segments); return s.length ? `${g.scope}: ${s.map(x => `${x.label} ${fmtPct(x.share * 100)}%`).join(', ')}` : `${g.scope}: no valued holdings` }
     case 'bars': return `${g.title}: ${g.rows.map(r => `${r.label} ${r.value === null ? (r.note ?? 'n/a') : `${formatNum(r.value)}${g.unit}`}`).join(', ')}`
     case 'sparkline': return g.points.length >= 2 ? `${g.caption}: ${formatNum(g.points[0]!)} to ${formatNum(g.points[g.points.length - 1]!)}` : 'No verified candles'
+    case 'marketTrend': return `${g.series.map(s => s.symbol).join(' / ')} · ${g.caption}`
+    case 'marketCandles': return g.caption
     case 'range': return g.markers.map(m => `${MARKER_LABEL[m.kind]} ${m.price === null ? 'unavailable' : formatNum(m.price)}`).join(', ')
     case 'beforeAfter': return `${g.label}: ${g.before < 0 ? '-' : ''}$${formatNum(Math.abs(g.before))} now, ${g.after < 0 ? '-' : ''}$${formatNum(Math.abs(g.after))} after`
     case 'meter': return `${g.label}: ${formatNum(g.value)}% of ${formatNum(g.limit)}% limit`

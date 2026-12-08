@@ -236,6 +236,42 @@ describe('controller · shared navigation', () => {
   })
 })
 
+describe('push-to-talk', () => {
+  it('routes release during microphone startup once and submits only the captured utterance', async () => {
+    const r = rig()
+    let ready!: (value: boolean) => void
+    let starts = 0, stops = 0, asks = 0
+    const originalAsk = r.b.ask.bind(r.b)
+    r.b.ask = async input => { asks++; expect(input).toEqual({ audioBase64: 'captured-voice-test-fixture', sampleRate: 16000 }); return originalAsk({ transcript: "What's my portfolio worth?" }, null) }
+    r.host.mic = {
+      start: () => { starts++; return new Promise(resolve => { ready = resolve }) },
+      stop: async () => { stops++; return { audioBase64: 'captured-voice-test-fixture', sampleRate: 16000 } },
+    }
+    await r.c.start()
+    const start = r.send({ kind: 'hold' })
+    await r.send({ kind: 'hold' })
+    const release = r.send({ kind: 'release' })
+    await r.send({ kind: 'release' })
+    ready(true)
+    await Promise.all([start, release])
+    expect([starts, stops, asks]).toEqual([1, 1, 1])
+    expect(r.c.current?.name).toBe('ask-answer')
+  })
+
+  it('discards audio when the app leaves the foreground', async () => {
+    const r = rig()
+    let stops = 0
+    r.host.mic = { start: async () => true, stop: async () => { stops++; return { audioBase64: 'unused', sampleRate: 16000 } } }
+    r.b.ask = async () => { throw new Error('A cancelled recording must not leave the device') }
+    await r.c.start()
+    await r.send({ kind: 'hold' })
+    await r.c.cancelVoice()
+    await r.send({ kind: 'release' })
+    expect(stops).toBe(1)
+    expect(r.c.current?.name).toBe('home')
+  })
+})
+
 describe('controller · contextual voice', () => {
   it('"close half of this position" binds to the focused position', async () => {
     const r = rig(); await r.c.start()

@@ -23,16 +23,36 @@ const clearTimers = () => { timers.forEach(t => clearInterval(t)); timers = [] }
 
 // ---------- microphone (G2 mic → PCM16 16 kHz → base64; the server transcribes) ----------
 let chunks: Uint8Array[] | null = null
+let audioBytes = 0
 const mic = {
-  async start() { chunks = []; return bridge.audioControl(true, AudioInputSource.Glasses).catch(() => false) },
+  async start() {
+    const batch: Uint8Array[] = []
+    chunks = batch
+    audioBytes = 0
+    const startup = bridge.audioControl(true, AudioInputSource.Glasses).then(async ready => {
+      if (chunks !== batch) { if (ready && !chunks) await bridge.audioControl(false).catch(() => false); return false }
+      return ready
+    }).catch(() => false)
+    let timer = 0
+    const ready = await Promise.race([startup, new Promise<false>(resolve => { timer = window.setTimeout(() => resolve(false), 4500) })])
+    window.clearTimeout(timer)
+    if (!ready && chunks === batch) chunks = null
+    return ready
+  },
   async stop() {
     const cs = chunks; chunks = null
     await bridge.audioControl(false).catch(() => false)
     if (!cs) return null
     const len = cs.reduce((a, c) => a + c.length, 0)
-    const pcm = new Uint8Array(len); let o = 0; for (const c of cs) { pcm.set(c, o); o += c.length }
+    if (len < 8000) return null
+    const pcm = new Uint8Array(len); let o = 0
+    for (const c of cs) { pcm.set(c, o); o += c.length }
+    const samples = new DataView(pcm.buffer)
+    let peak = 0
+    for (let i = 0; i + 1 < len; i += 2) peak = Math.max(peak, Math.abs(samples.getInt16(i, true)))
+    if (peak < 120) return null
     let b64 = ''; for (let i = 0; i < pcm.length; i += 0x8000) b64 += String.fromCharCode(...pcm.subarray(i, i + 0x8000))
-    return { audioBase64: btoa(b64) || 'AA==', sampleRate: 16000 }
+    return { audioBase64: btoa(b64), sampleRate: 16000 }
   },
 }
 
@@ -40,7 +60,7 @@ function startController() {
   pre = null; clearTimers()
   ctl = new Controller(new LiveBackend(() => token), {
     render: spec => ui.show(spec),
-    exit: () => void bridge.shutDownPageContainer(1),
+    exit: () => { void mic.stop(); void bridge.shutDownPageContainer(1) },
     mic,
   })
   ctl.practiceFactory = () => new SampleBackend('practice')
@@ -97,13 +117,22 @@ async function begin() {
 
 bridge.onEvenHubEvent((event: EvenHubEvent) => {
   if (event.audioEvent) {
-    if (chunks) { const pcm = event.audioEvent.audioPcm as unknown; chunks.push(pcm instanceof Uint8Array ? pcm : Array.isArray(pcm) ? Uint8Array.from(pcm as number[]) : typeof pcm === 'string' ? Uint8Array.from(atob(pcm), c => c.charCodeAt(0)) : new Uint8Array()) }
+    if (chunks && audioBytes < 384_000) {
+      const pcm = event.audioEvent.audioPcm as unknown
+      try {
+        const data = pcm instanceof Uint8Array ? pcm : Array.isArray(pcm) ? Uint8Array.from(pcm as number[]) : typeof pcm === 'string' ? Uint8Array.from(atob(pcm), c => c.charCodeAt(0)) : new Uint8Array()
+        const accepted = data.slice(0, 384_000 - audioBytes)
+        audioBytes += accepted.length
+        if (accepted.length) chunks.push(accepted)
+      } catch { /* Ignore malformed audio from the bridge. */ }
+    }
     return
   }
   const inp = toInput(event as never)
   if (!inp) return
-  if (inp === 'exit') { clearTimers(); return }
-  if (inp === 'foreground' || inp === 'background') return
+  if (inp === 'exit') { clearTimers(); void ctl?.cancelVoice(); return }
+  if (inp === 'background') { void ctl?.cancelVoice(); return }
+  if (inp === 'foreground') return
   if (pre) {
     if (inp.kind === 'double') { clearTimers(); void bridge.shutDownPageContainer(1); return }
     if (inp.kind === 'tap' && pre !== 'pairing') void begin()
@@ -111,6 +140,8 @@ bridge.onEvenHubEvent((event: EvenHubEvent) => {
   }
   void ctl?.input(inp)
 })
+document.addEventListener('visibilitychange', () => { if (document.hidden) void ctl?.cancelVoice() })
+window.addEventListener('pagehide', () => { if (chunks) void mic.stop() })
 
 await showPre('splash')
 console.log('[HELM] APP_READY')

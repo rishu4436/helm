@@ -64,6 +64,7 @@ model User {
   accounts           TradingAccount[]
   devices            Device[]
   pairings           DevicePairing[]
+  marketPriceAlerts  MarketPriceAlert[]
   riskPolicies       RiskPolicy[]
   recipes            Recipe[]
   auditEvents        AuditEvent[]
@@ -320,6 +321,7 @@ model OrderProposal {
   intentId     String?
   intent       TradeIntent? @relation(fields: [intentId], references: [id])
   userId       String
+  deviceId     String?
   accountId    String
   request      Json
   preview      Json
@@ -803,6 +805,7 @@ model AiConversation {
   id        String      @id @default(cuid())
   userId    String
   user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deviceId  String?
   channel   String      @default("web")
   title     String      @default("Conversation")
   createdAt DateTime    @default(now())
@@ -810,6 +813,33 @@ model AiConversation {
   messages  AiMessage[]
 
   @@index([userId, updatedAt])
+  @@index([userId, deviceId, updatedAt])
+}
+
+model MarketUsageCounter {
+  key       String   @id
+  count     Int
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
+model MarketPriceAlert {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assetId      String
+  assetName    String
+  direction    String
+  thresholdUsd Decimal   @db.Decimal(24, 12)
+  status       String    @default("ACTIVE")
+  nextRunAt    DateTime  @default(now())
+  lastRunAt    DateTime?
+  triggeredAt  DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([userId, status])
+  @@index([status, nextRunAt])
 }
 
 model AiMessage {

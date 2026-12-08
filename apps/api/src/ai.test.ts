@@ -240,7 +240,7 @@ describe('HELM Intelligence: LLM tool loop with the user’s key (mocked provide
 
   it('voice: no STT configured → typed fallback; BYO-key STT uses the user’s own key', async () => {
     const a = await register('a@ai.test')
-    const pcm = Buffer.alloc(3200).toString('base64')
+    const pcm = Buffer.alloc(16_000).toString('base64')
     const saved = { ...process.env }; process.env.HELM_STT_PROVIDER = 'none'
     const v0 = await app.inject({ method: 'POST', url: '/v1/ai/voice', headers: H(a), payload: { audioBase64: pcm } })
     expect(v0.json().needsTyping).toBe(true)
@@ -250,6 +250,20 @@ describe('HELM Intelligence: LLM tool loop with the user’s key (mocked provide
     expect(v1.json()).toMatchObject({ transcript: 'pause all agents', sttProvider: 'byok:openai', engine: 'deterministic' })
     expect(seen.at(-1)!.url).toBe('https://api.openai.com/v1/audio/transcriptions')
     process.env = saved
+  })
+
+  it('prefers the configured model for voice rather than dispatching a known command immediately', async () => {
+    const a = await register('voice-llm@ai.test')
+    await simAccount(a)
+    await addTested(a, { sttEnabled: true, portfolioAccess: true })
+    script['api.openai.com'] = [
+      () => Response.json({ text: 'Show my portfolio' }),
+      tool('get_portfolio', {}),
+      oa({ role: 'assistant', content: 'Here is your portfolio.' }),
+    ]
+    const turn = await app.inject({ method: 'POST', url: '/v1/ai/voice', headers: H(a), payload: { audioBase64: Buffer.alloc(16_000).toString('base64') } })
+    expect(turn.json()).toMatchObject({ engine: 'llm', sttProvider: 'byok:openai', toolCalls: [{ name: 'get_portfolio', ok: true }] })
+    expect(await prisma.order.count()).toBe(0)
   })
 })
 

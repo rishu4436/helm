@@ -21,7 +21,7 @@
     "@helm/trading-core": "workspace:*",
     "@prisma/client": "^6.19.0",
     "fastify": "^5.2.0",
-    "zod": "^3.24.0",
+    "zod": "^4.6.7",
     "@helm/portfolio": "workspace:*",
     "@helm/risk-engine": "workspace:*",
     "@helm/voice-engine": "workspace:*",

@@ -19,6 +19,7 @@ import {
 } from '../ux/model'
 import type { PreviewResp, Receipt } from '../api'
 import * as T from './trade'
+import { marketBriefSchema, marketCardSchema, type MarketBrief, type MarketCard } from '@helm/shared'
 
 export interface MenuItem<T extends string = string> { id: T; label: string; ref?: string }
 
@@ -77,7 +78,7 @@ function cardScreen(o: { key: string; title: string; context: string; body: stri
 }
 
 // ---------- HOME (Glance) ----------
-export type HomeId = 'agents' | 'alert' | 'positions' | 'portfolio' | 'holdings' | 'markets' | 'trade' | 'activity' | 'deck' | 'voice' | 'more' | 'practice' | 'connect-help' | 'accounts'
+export type HomeId = 'ask' | 'agents' | 'alert' | 'positions' | 'portfolio' | 'holdings' | 'markets' | 'trade' | 'activity' | 'deck' | 'voice' | 'more' | 'practice' | 'connect-help' | 'accounts'
 export function homeItems(g: Glance, c: ViewCtx, extra: { watchTop?: WatchItem | null; activityNow?: number; agents?: { active: number; review: number } | null } = {}): MenuItem<HomeId>[] {
   const usd = usdOf(c)
   const out: MenuItem<HomeId>[] = []
@@ -95,6 +96,7 @@ export function homeItems(g: Glance, c: ViewCtx, extra: { watchTop?: WatchItem |
     case 'spot': out.push({ id: 'holdings', label: 'Holdings · what you hold, where' }); break
   }
   if (alert && g.mode !== 'risk') out.push({ id: 'alert', label: `Alert: ${alert.title}`, ref: alert.id })
+  out.splice(alert ? 1 : 0, 0, { id: 'ask', label: 'Ask HELM · hold to speak' })
   // An agent opportunity waiting for review is surfaced right under the contextual rows (opening it authorises nothing).
   if (extra.agents?.review) out.push({ id: 'agents', label: `Agents · ${extra.agents.review} to review` })
   // Actions before reference: Markets and Trade sit right under the contextual rows (fewest swipes to act);
@@ -560,6 +562,14 @@ export const maskMoney = (s: string, c: ViewCtx) => (c.privacy ? s.replace(/\$\s
 export interface AskLite { text: string; cards: Array<{ kind: string; data: Record<string, any> }>; engine: string; provider: string | null; model: string | null; fallback: string | null }
 export function askItems(r: AskLite): MenuItem[] {
   const out: MenuItem[] = []
+  const market = r.cards.find(k => k.kind === 'market')
+  if (market && marketCardSchema.safeParse(market.data).success) out.push({ id: 'market', label: 'Open market details' })
+  if (asMarketBrief(r)) out.push({ id: 'market-brief', label: 'Open market summary' })
+  if (r.cards.some(k => k.kind === 'price_alert')) out.push({ id: 'enable-price-alert', label: 'Enable one-time price alert' })
+  const choice = r.cards.find(k => k.kind === 'clarify' && k.data.market)
+  if (choice && Array.isArray(choice.data.options)) {
+    out.push(...choice.data.options.slice(0, 6).map((o: { id: string; alias: string }) => ({ id: 'market-choice', label: o.alias, ref: o.id })))
+  }
   if (r.cards.some(k => k.kind === 'preview' && k.data.preview)) out.push({ id: 'review', label: 'Review the prepared order' })
   const d = r.cards.find(k => k.kind === 'agent_draft')
   if (d && d.data.ok !== false) out.push({ id: 'approve', label: 'Approve & start this agent' }, { id: 'draft', label: 'Save agent as draft' })
@@ -574,4 +584,49 @@ export function askAnswerScreen(r: AskLite, items: MenuItem[], c: ViewCtx): Scre
   const lines = wrapText(maskMoney(r.text, c), 44, 4)
   return menuScreen('ask-answer', 'ASK HELM', src.slice(0, 16), items, hints(c), lines.join('\n'), Math.max(1, lines.length))
 }
-export const askListeningScreen = (secs: number, hint: string) => cardScreen({ key: 'ask-listening', title: 'ASK HELM', context: `${secs}s`, body: `Ask anything, e.g.\n"${hint}"\n\nHELM prepares; you confirm.\nTap when done.`, hint: 'tap: done · double-tap: cancel' })
+
+export function asMarketCard(r: AskLite): MarketCard | null {
+  const card = marketCardSchema.safeParse(r.cards.find(k => k.kind === 'market')?.data)
+  return card.success ? card.data : null
+}
+
+export function asMarketBrief(r: AskLite): MarketBrief | null {
+  const card = marketBriefSchema.safeParse(r.cards.find(k => k.kind === 'market_brief')?.data)
+  return card.success ? card.data : null
+}
+
+export function askMarketBriefScreen(card: MarketBrief, c: ViewCtx, index: number): ScreenSpec {
+  const row = card.rows[index]!
+  const lines = row.metrics.map(m => `${m.label}: ${m.value === null ? 'n/a' : m.unit === 'USD' ? (c.privacy ? '$***' : usdShort(m.value)) : m.unit === '%' ? signedPct(m.value) : fmtQty(m.value)}`)
+  lines.push(card.stale ? `${card.source} · cached` : card.source)
+  if (card.updatedAt) lines.push(card.updatedAt.slice(5, 16).replace('T', ' ') + ' UTC')
+  return cardScreen({ key: `ask-market-brief-${index}`, title: row.label.slice(0, 29), context: `${index + 1}/${card.rows.length}`,
+    body: lines.join('\n'), hint: `${card.rows.length > 1 ? 'swipe: next row · ' : ''}hold: ask · 2x: back` })
+}
+
+export function askMarketScreen(card: MarketCard, c: ViewCtx, page: number): ScreenSpec {
+  const symbol = card.series.map(s => s.symbol.toUpperCase()).join(' / ')
+  const period = card.view === 'overview' ? '24h' : `${card.days}d`
+  const lines = card.series.map(s => {
+    const change = card.view === 'overview' ? s.change24h : s.returnPct
+    return `${s.symbol.toUpperCase().slice(0, 9)} ${c.privacy ? '$***' : s.price === null ? 'n/a' : '$' + fmtPrice(s.price)} · ${change === null ? 'n/a' : signedPct(change)}`
+  })
+  const allMetrics = card.series.flatMap(s => s.metrics)
+  const metrics = allMetrics.slice((page - 1) * 4, page * 4)
+  const linesToShow = page ? metrics.map(m => `${m.label}: ${m.value === null ? 'n/a' : m.unit === 'USD' ? (c.privacy ? '$***' : '$' + fmtPrice(m.value)) : m.unit === '%' ? signedPct(m.value) : fmtQty(m.value)}`) : lines
+  if (!page && card.series.some(s => s.intervalMinutes)) linesToShow.push(`${card.series.map(s => s.intervalMinutes ?? '?').join('/')} min sampling`)
+  if (!page && card.updatedAt) linesToShow.push(card.updatedAt.slice(5, 16).replace('T', ' ') + ' UTC')
+  linesToShow.push(card.stale ? 'CoinGecko · cached' : 'CoinGecko')
+  let gfx: Graphic | undefined
+  if (!page && card.series.some(s => s.points.length >= 2) && (!c.privacy || card.view === 'compare')) {
+    const candles = card.series[0]?.candles
+    gfx = candles?.length ? { kind: 'marketCandles', rows: candles, caption: `${period} · OHLC USD` }
+      : { kind: 'marketTrend', comparison: card.view === 'compare', caption: `${period} · ${card.view === 'compare' ? 'return %' : 'price USD'}`, series: card.series.map(s => ({ symbol: s.symbol.toUpperCase(), points: s.points })) }
+  }
+  return cardScreen({ key: `ask-market-${page}`, title: symbol.slice(0, 28), context: period, body: linesToShow.join('\n'), gfx, hint: `${allMetrics.length ? 'swipe: metrics · ' : ''}hold: ask · 2x: back` })
+}
+export const askListeningScreen = (secs: number, hold: boolean, ready: boolean) => cardScreen({
+  key: 'ask-listening', title: ready ? 'LISTENING' : 'STARTING MICROPHONE', context: `${secs}s`,
+  body: ready ? (hold ? 'Speak now. Release to ask.' : 'Speak now. Tap when finished.') : 'Waiting for microphone access.',
+  hint: hold ? 'release: ask · 2x: cancel' : 'tap: ask · 2x: cancel',
+})

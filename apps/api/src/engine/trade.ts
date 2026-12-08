@@ -170,7 +170,7 @@ function reqFromJson(j: Record<string, unknown>, inst: Instrument): OrderRequest
 }
 
 // ---------- PREVIEW ----------
-export async function previewTrade(ctx: EngineCtx, userId: string, t: TicketInput) {
+export async function previewTrade(ctx: EngineCtx, userId: string, t: TicketInput, deviceId: string | null = null) {
   const la = await loadAccount(ctx.prisma, ctx.key, ctx.adapters, userId, t.accountId)
   const inst = await resolveInstrument(la.adapter, la.account.environment, t.instrumentId)
   if (!inst) throw new HelmError('INVALID_INSTRUMENT')
@@ -221,7 +221,7 @@ export async function previewTrade(ctx: EngineCtx, userId: string, t: TicketInpu
   const reqJson = reqToJson(request)
   const previewJson = toJsonSafe({ ...preview, request: undefined, protection, impact, willCancel, spotRelease, label: simulationLabel(la.account.environment) }) as Record<string, unknown>
   await ctx.prisma.orderProposal.create({ data: {
-    id: proposalId, userId, accountId: la.account.id, intentId: t.intentId ?? null, request: reqJson as Prisma.InputJsonValue, preview: previewJson as Prisma.InputJsonValue, risk: toJsonSafe(risk) as Prisma.InputJsonValue,
+    id: proposalId, userId, deviceId, accountId: la.account.id, intentId: t.intentId ?? null, request: reqJson as Prisma.InputJsonValue, preview: previewJson as Prisma.InputJsonValue, risk: toJsonSafe(risk) as Prisma.InputJsonValue,
     proposalHash: hashProposal({ reqJson, est: previewJson.estimatedPrice ?? null }), tokenHash: token ? hashToken(token) : null, status: blocked ? 'BLOCKED' : 'OPEN', expiresAt,
     agentProposalId: t.agentProposalId ?? null,
   } })
@@ -268,21 +268,26 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 // ---------- CONFIRM ----------
 export interface ConfirmInput { proposalId: string; confirmToken: string; idempotencyKey: string; via: 'glasses' | 'companion' | 'voice' }
 
-export async function confirmTrade(ctx: EngineCtx, userId: string, c: ConfirmInput) {
+export async function confirmTrade(ctx: EngineCtx, userId: string, c: ConfirmInput, deviceId: string | null = null) {
   const { prisma } = ctx
+  if (c.via === 'voice') throw httpErr(403, 'PHYSICAL_CONFIRMATION_REQUIRED', 'Confirm from the dedicated order review control.')
+  const p = await prisma.orderProposal.findFirst({ where: { id: c.proposalId, userId, deviceId } })
+  if (!p) throw httpErr(404, 'NOT_FOUND', 'Preview not found')
+  if (!p.tokenHash || hashToken(c.confirmToken) !== p.tokenHash) throw httpErr(403, 'CONFIRMATION_INVALID', 'Confirmation token does not match this preview')
   // Idempotency: the same key always returns the same order; never a second submission.
   const existing = await prisma.idempotencyKey.findUnique({ where: { key: c.idempotencyKey } })
   if (existing) {
     if (existing.userId !== userId) throw httpErr(409, 'IDEMPOTENCY_CONFLICT', 'Idempotency key already used')
-    if (existing.orderId) return { replayed: true, ...(await receipt(ctx, userId, existing.orderId)) }
+    if (existing.orderId) {
+      const source = await prisma.order.findFirst({ where: { id: existing.orderId, userId, proposalId: p.id }, select: { id: true } })
+      if (!source) throw httpErr(409, 'IDEMPOTENCY_CONFLICT', 'Idempotency key already used for a different order')
+      return { replayed: true, ...(await receipt(ctx, userId, source.id)) }
+    }
     throw httpErr(409, 'IN_PROGRESS', 'This confirmation is already being processed')
   }
   try { await prisma.idempotencyKey.create({ data: { key: c.idempotencyKey, userId } }) }
   catch { throw httpErr(409, 'IN_PROGRESS', 'This confirmation is already being processed') }
 
-  const p = await prisma.orderProposal.findFirst({ where: { id: c.proposalId, userId } })
-  if (!p) throw httpErr(404, 'NOT_FOUND', 'Preview not found')
-  if (!p.tokenHash || hashToken(c.confirmToken) !== p.tokenHash) throw httpErr(403, 'CONFIRMATION_INVALID', 'Confirmation token does not match this preview')
   // Single atomic claim: the token's preview flips OPEN → CONFIRMING, and for agent previews the opportunity is locked,
   // checked to still point at THIS preview, and the agent-level limits are enforced in the same transaction.
   const gate = await claimForConfirm(prisma, userId, p)
@@ -576,7 +581,7 @@ export interface ProtectInput { accountId: string; instrumentId: string; stopOff
  * Preview a reduce-only STOP_MARKET for a perp position that has no venue-listed protective order.
  * Never submits anything; returns a normal 45 s single-use confirm token like any other preview.
  */
-export async function previewProtectExisting(ctx: EngineCtx, userId: string, t: ProtectInput) {
+export async function previewProtectExisting(ctx: EngineCtx, userId: string, t: ProtectInput, deviceId: string | null = null) {
   const la = await loadAccount(ctx.prisma, ctx.key, ctx.adapters, userId, t.accountId)
   const inst = await resolveInstrument(la.adapter, la.account.environment, t.instrumentId)
   if (!inst) throw new HelmError('INVALID_INSTRUMENT')
@@ -621,7 +626,7 @@ export async function previewProtectExisting(ctx: EngineCtx, userId: string, t: 
   const protection = { stopOffsetPercent: offset?.toFixed() ?? null, estimatedStopPrice: stopPrice.toFixed(), supported: true, note: 'Shown PROTECTED only once the exchange lists this stop' }
   const previewJson = toJsonSafe({ ...preview, request: undefined, kind: 'protect_existing', recovery, protectionRecovery: protection, impact, willCancel: [], label: simulationLabel(la.account.environment) }) as Record<string, unknown>
   await ctx.prisma.orderProposal.create({ data: {
-    id: proposalId, userId, accountId: la.account.id, request: reqJson as Prisma.InputJsonValue, preview: previewJson as Prisma.InputJsonValue, risk: toJsonSafe(risk) as Prisma.InputJsonValue,
+    id: proposalId, userId, deviceId, accountId: la.account.id, request: reqJson as Prisma.InputJsonValue, preview: previewJson as Prisma.InputJsonValue, risk: toJsonSafe(risk) as Prisma.InputJsonValue,
     proposalHash: hashProposal({ reqJson, est: stopPrice.toFixed() }), tokenHash: token ? hashToken(token) : null, status: blocked ? 'BLOCKED' : 'OPEN', expiresAt,
     agentProposalId: t.agentProposalId ?? null,
   } })

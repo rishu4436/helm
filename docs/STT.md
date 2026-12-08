@@ -4,18 +4,17 @@ G2 streams 16 kHz mono PCM16 from its microphones (`audioControl`). The glasses 
 
 | Provider (`HELM_STT_PROVIDER`) | What it is | Label shown on glasses |
 |---|---|---|
-| `local` (default in .env.example) | **faster-whisper `base.en`** (CTranslate2, CPU) in a sidecar bound to `127.0.0.1:8178` — `services/stt/server.py`. Audio never leaves the server. | none (real recognition) / `No speech detected` |
-| `local` + sidecar down | TEST STT answers instead | `FALLBACK — local:faster-whisper:base.en unavailable (…). TEST STT — scripted transcript, audio not recognised` |
-| `deterministic` | TEST STT (scripted) | `TEST STT — scripted transcript, audio not recognised` |
-| `whisper` | OpenAI-compatible HTTP endpoint (needs `HELM_STT_API_KEY`; not used) | none |
+| `local` (default in .env.example) | Multilingual faster-whisper `base` in a local CPU sidecar. Set `HELM_STT_LANGUAGE=en` to force English or leave it unset for language detection. | Recognized speech or no speech detected |
+| `none` or local service unavailable | Typed input, or an opted-in user transcription provider if configured | Retry or type |
+| `whisper` | An operator-configured OpenAI-compatible HTTP provider using `HELM_STT_API_KEY` | Recognized speech or provider recovery |
 
-`HELM_STT_FALLBACK=none` turns the fallback off (then a sidecar outage is a 5xx, never a scripted transcript).
+HELM application routes only accept real transcription services. Scripted adapters and synthetic audio fixtures are for isolated tests.
 
 Every transcript still goes through the deterministic parser → account resolver → preview → explicit confirm. Speech never places an order by itself.
 
 ## Run
 ```
-pnpm stt:setup     # venv at /workspace/helm-stt/venv (outside the repo) + model download
+pnpm stt:setup     # venv in ~/.cache/helm by default, plus model download
 pnpm stt:serve     # 127.0.0.1:8178
 pnpm stt:fixtures  # regenerate spoken WAVs with local Kokoro TTS (tests/fixtures/voice)
 pnpm check:stt     # end-to-end through POST /v1/voice/command → evidence/stt-local/
