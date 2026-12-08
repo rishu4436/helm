@@ -62,6 +62,10 @@ describe('market assistant integration against a controlled provider fixture', (
     }
     const follow = await app.inject({ method: 'POST', url: '/v1/ai/chat', headers: headers(first), payload: { message: 'What about the last month?', conversationId } })
     expect(follow.json().cards[0].data.days).toBe(30)
+    const marked = await app.inject({ method: 'POST', url: '/v1/ai/chat', headers: headers(first), payload: { message: 'Mark resistance', preferAi: true, conversationId } })
+    expect(marked.statusCode, marked.body).toBe(200)
+    expect(marked.json().cards[0]).toMatchObject({ kind: 'market', data: { days: 30, levels: [{ kind: 'resistance', price: null }] } })
+    expect(marked.json().text).toContain('Resistance unavailable')
     expect(await prisma.tradingAccount.count({ where: { userId: owner.id } })).toBe(0)
     const admin = await app.inject({ method: 'GET', url: '/v1/admin/market-usage', headers: headers(owner.token) })
     expect(admin.statusCode).toBe(404)

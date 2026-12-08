@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { CoinGecko, ResearchError } from './coingecko'
-import { deterministicResearch, interpretMarketJson, priorResearch, resolveMarketTimeframe, runResearch } from '../ai/research'
+import { deterministicResearch, interpretMarketJson, marketLevelRequest, priorResearch, researchSummary, resolveMarketTimeframe, runResearch } from '../ai/research'
 
 const bitcoin = { id: 'bitcoin', name: 'Bitcoin', symbol: 'btc' }
 const bitcoinLookalike = { id: 'bitcoin-reference-fixture', name: 'Bitcoin', symbol: 'btc2' }
@@ -40,6 +40,20 @@ function fixture() {
 }
 
 describe('CoinGecko market research', () => {
+  it('marks requested levels using observed prices and retains them on timeframe follow-ups', async () => {
+    const f = fixture()
+    const spoken = marketLevelRequest('Mark resistence for token Bitcoin over the past 30 days.')
+    expect(spoken?.query).toEqual({ view: 'chart', mark: 'resistance', assets: ['Bitcoin'], days: 30 })
+    const result = await runResearch(f.service, 'a', spoken?.query)
+    expect(result.card).toMatchObject({ kind: 'market', data: { mark: 'resistance', levels: [{ kind: 'resistance', price: 148 }] } })
+    expect(researchSummary(result)).toContain('Resistance estimate $148')
+    expect(f.calls.every(call => !call.pathname.endsWith('/ohlc'))).toBe(true)
+    const prior = priorResearch([{ role: 'assistant', cards: [result.card] }])
+    expect(marketLevelRequest('Mark support and resistance on this chart', prior)?.query).toEqual({ view: 'chart', mark: 'both', assets: ['bitcoin'], days: 30 })
+    expect(deterministicResearch('What about the last week?', prior)).toEqual({ view: 'chart', mark: 'resistance', assets: ['bitcoin'], days: 7 })
+    expect(marketLevelRequest('Mark resistance for token')?.query).toBeUndefined()
+    expect(marketLevelRequest('Alert me when Bitcoin breaks resistance')).toBeUndefined()
+  })
   it('accepts only bounded public-market intents from a JSON-only model', () => {
     expect(interpretMarketJson('{"kind":"research","query":{"view":"chart","assets":["Bitcoin"],"days":7}}')).toMatchObject({ kind: 'research', query: { days: 7 } })
     expect(interpretMarketJson('{"kind":"prepare_trade","query":{"asset":"BTC"}}')).toBeNull()

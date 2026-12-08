@@ -11,6 +11,8 @@
 
 export type Shade = number // 0..15
 
+import type { MarketLevel } from '@helm/shared'
+
 export type Graphic =
   /** Proportional horizontal allocation ribbon. Values must share ONE scope (never mixed environments). */
   | { kind: 'ribbon'; segments: Array<{ label: string; value: number }>; scope: string }
@@ -18,7 +20,7 @@ export type Graphic =
   | { kind: 'bars'; rows: Array<{ label: string; value: number | null; note?: string }>; unit: string; max?: number; limit?: number | null; title: string }
   /** Price sparkline from verified candles only. */
   | { kind: 'sparkline'; points: number[]; caption: string }
-  | { kind: 'marketTrend'; series: Array<{ symbol: string; points: Array<[number, number]> }>; caption: string; comparison: boolean }
+  | { kind: 'marketTrend'; series: Array<{ symbol: string; points: Array<[number, number]> }>; caption: string; comparison: boolean; levels?: MarketLevel[] }
   | { kind: 'marketCandles'; rows: Array<[number, number, number, number, number]>; caption: string }
   /** LIQUIDATION — STOP — ENTRY — MARK — TAKE PROFIT on a linear price scale (low price left, high price right). */
   | { kind: 'range'; side: 'LONG' | 'SHORT'; markers: Array<{ kind: RangeMarkerKind; price: number | null }> }
@@ -149,10 +151,23 @@ function marketTrendOps(g: Extract<Graphic, { kind: 'marketTrend' }>, w: number,
   const points = tracks.flatMap(s => s.points)
   if (!points.length) return []
   const t0 = Math.min(...points.map(([t]) => t)), t1 = Math.max(...points.map(([t]) => t))
-  const lower = Math.min(...points.map(([, p]) => p)), upper = Math.max(...points.map(([, p]) => p))
+  const markers = new Map<number, string>()
+  for (const level of g.comparison ? [] : g.levels ?? []) {
+    if (level.price === null) continue
+    const label = level.kind === 'resistance' ? 'R' : 'S'
+    const existing = markers.get(level.price)
+    markers.set(level.price, existing && existing !== label ? `${existing}/${label}` : label)
+  }
+  const values = [...points.map(([, p]) => p), ...markers.keys()]
+  const lower = Math.min(...values), upper = Math.max(...values)
   const x = (t: number) => 4 + (t - t0) / Math.max(1, t1 - t0) * (w - 8)
   const y = (p: number) => upper === lower ? (h - 40) / 2 : 5 + (upper - p) / (upper - lower) * (h - 45)
   const ops: Op[] = [{ op: 'line', x1: 4, x2: w - 4, y1: h - 38, y2: h - 38, shade: 6, width: 1 }]
+  for (const [price, label] of markers) {
+    const row = y(price)
+    ops.push({ op: 'line', x1: 4, x2: w - 30, y1: row, y2: row, shade: 13, width: 1, dash: label === 'S' ? [2, 3] : [6, 3] })
+    ops.push({ op: 'text', x: label === 'S' ? w - 18 : w - 4, y: Math.max(11, row + 4), text: label, size: 12, shade: 15, align: 'right' })
+  }
   tracks.forEach((s, i) => {
     const shade = i ? 9 : 15
     for (let j = 1; j < s.points.length; j++) {

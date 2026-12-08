@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { atr, bollinger, ema, macd, rsi, sma, volatility } from '@helm/agent-engine'
-import { assetIdSchema, marketBriefSchema, marketCardSchema, type MarketBrief, type MarketBriefQuery, type MarketCard, type MarketQuery } from '@helm/shared'
+import { assetIdSchema, marketBriefSchema, marketCardSchema, marketLevelLabels, type MarketBrief, type MarketBriefQuery, type MarketCard, type MarketQuery } from '@helm/shared'
 
 const BASE = 'https://pro-api.coingecko.com/api/v3'
 const number = z.number().finite()
@@ -314,6 +314,11 @@ export class CoinGecko {
     const chartDates = prices.flatMap(p => p.length ? [p.at(-1)![0]] : [])
     const dates = query.view === 'overview' ? latestDates : chartDates
     const limitations = query.view === 'overview' ? [] : ['Periods use observed prices. No missing samples are filled.']
+    const marked = query.mark ? recentLevels(prices[0] ?? [], series[0]!.intervalMinutes)
+      .filter(level => query.mark === 'both' || query.mark === level.kind) : undefined
+    if (marked) limitations.push(marked.some(level => level.price === null)
+      ? 'Level estimates require 20 prior regularly spaced price samples.'
+      : 'Levels estimate the low and high of 20 prior price samples.')
     if (query.view !== 'overview' && series.some(s => s.observations < 2)) limitations.push('Insufficient history to plot or calculate period returns.')
     if (query.view === 'analysis' && series.some(s => s.intervalMinutes === null)) limitations.push('Sampling is irregular or insufficient for rolling indicators.')
     if (query.view === 'analysis' && !candles.length) limitations.push('CoinGecko candles are unavailable for ATR.')
@@ -322,7 +327,7 @@ export class CoinGecko {
       view: query.view, title: coins.map(c => c.name).join(' vs ').slice(0, 200), days: query.days, source: 'CoinGecko',
       updatedAt: dates.length ? new Date(Math.min(...dates)).toISOString() : null,
       stale: latest.stale || history.some(h => h.stale) || resolved.some(r => r.stale) || candleHistory?.stale === true,
-      series, limitations,
+      series, limitations, ...(marked ? { mark: query.mark, levels: marked } : {}),
     }) }
   }
 }
@@ -370,6 +375,15 @@ function samplingMinutes(points: Point[]) {
 
 const percent = (first: number, last: number) => first > 0 ? (last / first - 1) * 100 : null
 
+function recentLevels(points: Point[], interval: number | null) {
+  // Match the technical analysis lookback and keep the latest two observations out of the estimate.
+  const previous = interval === null ? [] : points.slice(-22, -2).map(([, price]) => price)
+  return [
+    { kind: 'support', price: previous.length === 20 ? Math.min(...previous) : null },
+    { kind: 'resistance', price: previous.length === 20 ? Math.max(...previous) : null },
+  ] as const
+}
+
 function analyze(points: Point[], volumes: Point[], interval: number | null, candles: Candle[]): MarketCard['series'][number]['metrics'] {
   const values = points.map(([, p]) => p)
   const observations = interval ? values.slice(0, -1) : []
@@ -379,7 +393,6 @@ function analyze(points: Point[], volumes: Point[], interval: number | null, can
   for (const p of values) { peak = Math.max(peak, p); drawdown = Math.min(drawdown, percent(peak, p) ?? 0) }
   const band = bollinger(observations, 20)
   const convergence = macd(observations)
-  const previous = observations.slice(0, -1).slice(-20)
   const candleInterval = samplingMinutes(candles.map(([t, , , , close]) => [t, close]))
   const atrValue = candleInterval === null ? null : last(atr(candles.map(c => c[2]), candles.map(c => c[3]), candles.map(c => c[4])))
   return [
@@ -394,7 +407,6 @@ function analyze(points: Point[], volumes: Point[], interval: number | null, can
     { label: 'Volatility per sample (20)', value: last(volatility(observations, 20)), unit: '%' },
     { label: 'Maximum drawdown', value: values.length >= 2 ? drawdown : null, unit: '%' },
     { label: 'Reported volume change', value: volumes.length >= 2 ? percent(volumes[0]![1], volumes.at(-1)![1]) : null, unit: '%' },
-    { label: 'Support estimate', value: previous.length === 20 ? Math.min(...previous) : null, unit: 'USD' },
-    { label: 'Resistance estimate', value: previous.length === 20 ? Math.max(...previous) : null, unit: 'USD' },
+    ...recentLevels(points, interval).map(level => dollars(`${marketLevelLabels[level.kind]} estimate`, level.price)),
   ]
 }

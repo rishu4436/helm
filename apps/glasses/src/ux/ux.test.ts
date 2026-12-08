@@ -61,6 +61,14 @@ describe('graphics engine', () => {
     expect(altText({ kind: 'sparkline', points: [], caption: 'x' })).toBe('No verified candles')
     expect(altText({ kind: 'bars', title: 'Spread', unit: 'bp', rows: [{ label: 'OKX', value: null, note: 'unavailable' }] })).toMatch(/OKX unavailable/)
   })
+  it('renders a labelled dashed resistance line on a price chart only when available', () => {
+    const graphic: Graphic = { kind: 'marketTrend', comparison: false, series: [{ symbol: 'BTC', points: [[1, 100], [2, 120]] }],
+      caption: '7d', levels: [{ kind: 'resistance', price: 115 }, { kind: 'support', price: null }] }
+    const ops = layoutGraphic(graphic, 272, 120)
+    expect(ops.filter(op => op.op === 'line' && op.dash)).toEqual([expect.objectContaining({ y1: 23.75, y2: 23.75, dash: [6, 3] })])
+    expect(ops.filter(op => op.op === 'text').map(op => op.text)).toContain('R')
+    expect(ops.filter(op => op.op === 'text').map(op => op.text)).not.toContain('S')
+  })
   it('fingerprints are stable across key order and change with content', () => {
     expect(fingerprint({ a: 1, b: [1, 2] })).toBe(fingerprint({ b: [1, 2], a: 1 }))
     expect(fingerprint({ kind: 'sparkline', points: [1, 2] })).not.toBe(fingerprint({ kind: 'sparkline', points: [1, 3] }))

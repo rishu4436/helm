@@ -1,4 +1,4 @@
-import { assetIdSchema, marketBriefQuery, marketBriefSchema, marketCardSchema, marketQuerySchema, type MarketBriefQuery, type MarketQuery } from '@helm/shared'
+import { assetIdSchema, marketBriefQuery, marketBriefSchema, marketCardSchema, marketLevelLabels, marketQuerySchema, type MarketBriefQuery, type MarketQuery } from '@helm/shared'
 import type { ToolOutcome } from '@helm/ai-engine'
 import { z } from 'zod'
 import { CoinGecko, ResearchError } from '../engine/coingecko'
@@ -28,6 +28,7 @@ export function marketInterpretationPrompt(prior?: Prior) {
   return `Return one JSON object for the user's requested crypto market view. Understand English, Hindi and Hinglish.
 Example: "Plot ether since a week ago" => {"kind":"research","query":{"view":"chart","assets":["ethereum"],"days":7}}.
 Use view overview for price, chart for a plot or price history, candles for OHLC, analysis for technical analysis, or compare with two assets. Use 1, 7, 30, 90 or 365 days. Default to seven days for a new request with no timeframe. For follow-ups, reuse the previous view and assets unless the user changes them.
+For requested support or resistance lines use view "chart" with mark "support", "resistance" or "both". Extract the requested asset name and leave calculation to HELM.
 Example: "What's trending?" => {"kind":"brief","query":{"scope":"trending"}}. Other scopes: global, categories, movers, derivatives, liquidity (requires exact network and address).
 Missing asset: {"kind":"clarify","question":"Which asset?"}. Account, alerts, trades or other topics: {"kind":"unrelated"}.
 Do not answer the request or provide prices. Previous view: ${JSON.stringify(prior && !prior.pending ? prior.query : null)}.`
@@ -44,9 +45,9 @@ export function priorResearch(history: readonly { role: string; cards: unknown }
       if (item?.kind === 'market') {
         const parsed = marketCardSchema.safeParse(item.data)
         if (!parsed.success) continue
-        const { view, days, series } = parsed.data
+        const { view, days, mark, series } = parsed.data
         const coins = series.map(({ id, name, symbol }) => ({ id, name, symbol }))
-        return { query: { view, days, assets: coins.map(c => c.id) }, coins }
+        return { query: { view, days, assets: coins.map(c => c.id), ...(mark ? { mark } : {}) }, coins }
       }
     }
   }
@@ -85,6 +86,24 @@ export function resolveMarketTimeframe(input: string, query: MarketQuery, prior?
     return [id, name, symbol].some(value => value.toLowerCase() === asset.toLowerCase())
   })
   return { ...query, days: sameAssets ? prior.query.days : 7 }
+}
+
+export function marketLevelRequest(input: string, prior?: Prior) {
+  const text = input.trim().replace(/[’‘]/g, "'").replace(/[?.!]+$/, '').trim()
+  const stripped = text.replace(duration, '').replace(/\s+/g, ' ').trim()
+    .replace(/\b(?:over|during|for|in|on)(?: (?:the|past|last|previous|trailing))*$/i, '').trim()
+  const match = stripped.match(/^(?:(?:can|could|would) you )?(?:please )?(?:(?:(?:mark|draw|plot|show|highlight|identify)(?: me)?|what is|what's|where is) (?:the )?)?(support|resist[ae]nce)(?: (?:and|&) (support|resist[ae]nce))?(?: (?:lines?|levels?))?(?: (?:for|of|on) (.+))?$/i)
+  if (!match) return
+  const [, first, second, named] = match
+  const mark = second && first!.toLowerCase() !== second.toLowerCase() ? 'both' : /^support$/i.test(first!) ? 'support' : 'resistance'
+  const target = named?.replace(/^(?:the )?(?:chart (?:for|of) |token (?=\S)|coin (?=\S))/i, '')
+    .replace(/(?:'s)? (?:price )?chart$/i, '').trim()
+  const useContext = !target || /^(?:it|this|that|(?:the |this |that )?(?:token|coin|asset|chart))$/i.test(target)
+  const inContext = useContext && !prior?.pending && prior?.query.assets.length === 1
+  const asset = useContext ? (inContext ? prior.query.assets[0] : undefined) : target
+  const days = readDays(text) ?? (inContext ? prior.query.days : 7)
+  const query = marketQuerySchema.safeParse({ view: 'chart', assets: [asset], days, mark })
+  return { mark, query: query.success ? query.data : undefined }
 }
 
 export function deterministicResearch(input: string, prior?: Prior): MarketQuery | undefined {
@@ -178,6 +197,11 @@ export function researchSummary(o: ToolOutcome) {
   const parsed = marketCardSchema.safeParse(o.card?.data)
   if (!parsed.success) return 'No verified market data was available.'
   const card = parsed.data
+  if (card.levels?.length) {
+    const format = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumSignificantDigits: 6 })
+    const levels = card.levels.map(level => `${marketLevelLabels[level.kind]} ${level.price === null ? 'unavailable (insufficient price history)' : `estimate ${format.format(level.price)}`}`)
+    return `${card.title} · ${card.days}d\n${levels.join('\n')}\nCoinGecko${card.stale ? ' · cached data' : ''}`
+  }
   return card.series.map(s => {
     const price = s.price === null ? 'Price unavailable' : new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumSignificantDigits: 6 }).format(s.price)
     const change = card.view === 'overview' ? s.change24h : s.returnPct

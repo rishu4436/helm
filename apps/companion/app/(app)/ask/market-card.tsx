@@ -1,12 +1,13 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { marketBriefSchema, marketCardSchema } from '@helm/shared'
+import { marketBriefSchema, marketCardSchema, marketLevelLabels } from '@helm/shared'
 
 const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumSignificantDigits: 6 })
 const count = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 6 })
 const percent = (value: number) => `${value >= 0 ? '+' : ''}${value.toFixed(2)}%`
 const palette = ['#e6b55a', '#7edaad']
+const levelColors = { resistance: '#f38d88', support: '#7edaad' }
 
 export function MarketResearchCard({ data }: { data: unknown }) {
   const research = useMemo(() => {
@@ -21,6 +22,7 @@ export function MarketResearchCard({ data }: { data: unknown }) {
     values: s.points.map(([t, p]) => ({ t, value: comparison ? (p / s.points[0]![1] - 1) * 100 : p })),
   })) ?? [], [research, comparison])
   const series = useMemo(() => plot.filter(s => s.values.length >= 2), [plot])
+  const levels = comparison ? undefined : research?.levels
   const times = series.flatMap(s => s.values.map(p => p.t))
   const start = Math.min(...times), end = Math.max(...times)
   const drawing = series.length > 0
@@ -37,12 +39,20 @@ export function MarketResearchCard({ data }: { data: unknown }) {
       if (!ctx || w < 10) return
       ctx.scale(dpr, dpr)
       const values = series.flatMap(s => [...s.values.map(p => p.value), ...(s.candles ?? []).flatMap(c => [c[2], c[3]])])
+      for (const { price } of levels ?? []) if (price !== null) values.push(price)
       const bottom = Math.min(...values), top = Math.max(...values)
       const x = (t: number) => 8 + (t - start) / Math.max(1, end - start) * (w - 16)
       const y = (v: number) => top === bottom ? h / 2 : h - 8 - (v - bottom) / (top - bottom) * (h - 16)
       ctx.strokeStyle = 'rgba(160, 160, 160, .22)'
       for (const gy of [8, h / 2, h - 8]) {
         ctx.beginPath(); ctx.moveTo(8, gy); ctx.lineTo(w - 8, gy); ctx.stroke()
+      }
+      for (const { kind, price } of levels ?? []) {
+        if (price === null) continue
+        ctx.strokeStyle = levelColors[kind]
+        ctx.lineWidth = 1.5
+        ctx.setLineDash(kind === 'resistance' ? [7, 4] : [2, 3])
+        ctx.beginPath(); ctx.moveTo(8, y(price)); ctx.lineTo(w - 8, y(price)); ctx.stroke()
       }
       series.forEach((s, i) => {
         if (s.candles?.length) {
@@ -70,7 +80,7 @@ export function MarketResearchCard({ data }: { data: unknown }) {
     const observer = new ResizeObserver(draw)
     observer.observe(el)
     return () => observer.disconnect()
-  }, [drawing, start, end, series])
+  }, [drawing, start, end, levels, series])
 
   if (!research) return null
   return (
@@ -86,6 +96,12 @@ export function MarketResearchCard({ data }: { data: unknown }) {
           <p className="text-xs text-graphite-400">{research.view === 'overview' ? s.change24h === null ? '24h change unavailable' : `${percent(s.change24h)} over 24h` : s.returnPct === null ? 'Period return unavailable' : `${percent(s.returnPct)} over observed period`}</p>
         </div>)}
       </div>
+      {levels?.length ? <ul className="flex flex-wrap gap-x-4 text-sm" aria-label="Estimated chart levels">
+        {levels.map(({ kind, price }) => <li key={kind} className="flex items-center gap-2">
+          {price !== null && <span aria-hidden="true" className="w-5 border-t-2" style={{ borderColor: levelColors[kind], borderTopStyle: kind === 'support' ? 'dotted' : 'dashed' }} />}
+          {marketLevelLabels[kind]} {price === null ? 'unavailable' : `estimate ${currency.format(price)}`}
+        </li>)}
+      </ul> : null}
       {drawing && <div>
         <canvas ref={canvas} role="img" aria-label={`${research.title}, ${comparison ? 'percentage return' : research.view === 'candles' ? 'USD candlestick' : 'USD price'} history`} className="h-40 w-full" />
         <label className="block text-xs text-graphite-400">

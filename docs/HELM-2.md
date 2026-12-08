@@ -49,6 +49,8 @@ Independent data is attributed in the companion and on the wearable. Review comm
 
 Use “Alert me once when Bitcoin falls below 85000” for a one-time CoinGecko alert even when you already have exchange accounts. The unqualified price-alert phrase uses the one-time flow for users without a connected exchange and the existing Agent flow for users with a connected account.
 
+Say “Mark resistance for ASTER” to show the estimated level as a labelled line on the chart. Say “Mark support and resistance on this chart” to use the active asset and timeframe. The estimates use the low and high of 20 prior regularly spaced CoinGecko price observations.
+
 ## Verification so far
 
 | Check | Observed result |

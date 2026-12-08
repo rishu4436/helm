@@ -27,7 +27,7 @@ import { resolvable } from '../routes/engine'
 import { agentView, checkPolicy, httpErr } from '../agents/service'
 import { audit } from '../audit'
 import type { CoinGecko } from '../engine/coingecko'
-import { deterministicBrief, deterministicResearch, interpretMarketJson, marketInterpretationPrompt, marketInterpretationSchema, priorResearch, researchSummary, resolveMarketTimeframe, runBrief, runResearch } from './research'
+import { deterministicBrief, deterministicResearch, interpretMarketJson, marketInterpretationPrompt, marketInterpretationSchema, marketLevelRequest, priorResearch, researchSummary, resolveMarketTimeframe, runBrief, runResearch } from './research'
 import { priceAlertPhrase } from '../engine/market-alerts'
 
 export interface AiCtx { prisma: PrismaClient; key: Buffer; adapters: AdapterFactory; env?: NodeJS.ProcessEnv; fetch?: typeof fetch; research?: CoinGecko }
@@ -607,7 +607,16 @@ export async function chatTurn(ctx: AiCtx, userId: string, b: { message: string;
   }
 
   // Hybrid: clear structured commands are handled deterministically (fast, free, no key needed).
-  const askMarket = deterministicResearch(text, marketContext)
+  const levelRequest = marketLevelRequest(text, marketContext)
+  if (levelRequest && !levelRequest.query) {
+    const level = levelRequest.mark === 'both' ? 'support and resistance' : levelRequest.mark
+    const question = `Which token? Say “mark ${level} for” followed by its name.`
+    return done({ text: question, cards: [{ kind: 'clarify', data: { question } }], engine: 'deterministic', provider: null, model: null, fallback: null, usage: null, toolCalls: [] })
+  }
+  if (levelRequest && !ctx.research?.enabled) {
+    return done({ text: 'CoinGecko market research is currently unavailable.', cards: [], engine: 'deterministic', provider: null, model: null, fallback: null, usage: null, toolCalls: [] })
+  }
+  const askMarket = levelRequest?.query ?? deterministicResearch(text, marketContext)
   const askBrief = deterministicBrief(text)
   const marketQuery = ctx.research?.enabled ? askMarket : undefined
   const brief = ctx.research?.enabled ? askBrief : undefined
@@ -621,7 +630,7 @@ export async function chatTurn(ctx: AiCtx, userId: string, b: { message: string;
   }
   let fallbackTurn: ReturnType<typeof deterministic> | undefined
   const fallback = () => fallbackTurn ??= deterministic()
-  const preferAi = b.preferAi ?? Boolean(publicResearch && ctx.research?.enabled && !marketContext?.pending)
+  const preferAi = !marketQuery?.mark && (b.preferAi ?? Boolean(publicResearch && ctx.research?.enabled && !marketContext?.pending))
   let det = preferAi ? null : await fallback()
   if (det) return done({ text: det.text, cards: det.cards, engine: 'deterministic', provider: null, model: null, fallback: null, usage: null, toolCalls: [] }, det.intent)
 

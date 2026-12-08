@@ -19,7 +19,7 @@ import {
 } from '../ux/model'
 import type { PreviewResp, Receipt } from '../api'
 import * as T from './trade'
-import { marketBriefSchema, marketCardSchema, type MarketBrief, type MarketCard } from '@helm/shared'
+import { marketBriefSchema, marketCardSchema, marketLevelLabels, type MarketBrief, type MarketCard } from '@helm/shared'
 
 export interface MenuItem<T extends string = string> { id: T; label: string; ref?: string }
 
@@ -614,14 +614,18 @@ export function askMarketScreen(card: MarketCard, c: ViewCtx, page: number): Scr
   const allMetrics = card.series.flatMap(s => s.metrics)
   const metrics = allMetrics.slice((page - 1) * 4, page * 4)
   const linesToShow = page ? metrics.map(m => `${m.label}: ${m.value === null ? 'n/a' : m.unit === 'USD' ? (c.privacy ? '$***' : '$' + fmtPrice(m.value)) : m.unit === '%' ? signedPct(m.value) : fmtQty(m.value)}`) : lines
-  if (!page && card.series.some(s => s.intervalMinutes)) linesToShow.push(`${card.series.map(s => s.intervalMinutes ?? '?').join('/')} min sampling`)
-  if (!page && card.updatedAt) linesToShow.push(card.updatedAt.slice(5, 16).replace('T', ' ') + ' UTC')
+  if (!page && card.levels?.length) {
+    linesToShow.push(...card.levels.map(({ kind, price }) => `${marketLevelLabels[kind]} ${price === null ? 'unavailable' : c.privacy ? '$***' : `~$${fmtPrice(price)}`}`))
+  } else if (!page) {
+    if (card.series.some(s => s.intervalMinutes)) linesToShow.push(`${card.series.map(s => s.intervalMinutes ?? '?').join('/')} min sampling`)
+    if (card.updatedAt) linesToShow.push(card.updatedAt.slice(5, 16).replace('T', ' ') + ' UTC')
+  }
   linesToShow.push(card.stale ? 'CoinGecko · cached' : 'CoinGecko')
   let gfx: Graphic | undefined
   if (!page && card.series.some(s => s.points.length >= 2) && (!c.privacy || card.view === 'compare')) {
     const candles = card.series[0]?.candles
     gfx = candles?.length ? { kind: 'marketCandles', rows: candles, caption: `${period} · OHLC USD` }
-      : { kind: 'marketTrend', comparison: card.view === 'compare', caption: `${period} · ${card.view === 'compare' ? 'return %' : 'price USD'}`, series: card.series.map(s => ({ symbol: s.symbol.toUpperCase(), points: s.points })) }
+      : { kind: 'marketTrend', comparison: card.view === 'compare', caption: `${period} · ${card.view === 'compare' ? 'return %' : 'price USD'}`, series: card.series.map(s => ({ symbol: s.symbol.toUpperCase(), points: s.points })), levels: card.levels }
   }
   return cardScreen({ key: `ask-market-${page}`, title: symbol.slice(0, 28), context: period, body: linesToShow.join('\n'), gfx, hint: `${allMetrics.length ? 'swipe: metrics · ' : ''}hold: ask · 2x: back` })
 }
