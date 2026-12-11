@@ -1,7 +1,7 @@
 import './globals.css'
 import type { Metadata } from 'next'
 
-export const metadata: Metadata = { title: 'HELM — Universal trading command center for Even G2', description: 'One interface. Every supported exchange. Hands-free trading on Even Realities G2. Demo and paper environments only.' }
+export const metadata: Metadata = { title: 'HELM | Crypto charts for Even G2', description: 'Ask for a crypto chart, mark a level, and follow up on your Even G2 or in the browser.' }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

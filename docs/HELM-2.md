@@ -9,7 +9,7 @@ Use Node 22 or newer, pnpm 10, Docker Compose, a microphone, and the Even Hub si
 1. Copy `.env.example` to `.env`. Set separate random 32-byte base64 keys for `HELM_CREDENTIAL_KEY` and `HELM_SESSION_SECRET`. Both can be generated with `openssl rand -base64 32`.
 2. Set `COINGECKO_API_KEY` in the backend’s ignored `.env` for independent market data. Leave it empty when exercising typed onboarding, pairing or the existing demo account flows. Confirm the subscription budget in CoinGecko before adjusting the server’s local caps.
 3. Run `pnpm dev:g2`. The script waits for PostgreSQL and the local faster-whisper sidecar, applies migrations, and starts the API, worker, companion, glasses development server and official simulator. The first start downloads model weights. The Compose services can be stopped with `docker compose --profile stt stop`.
-4. Open `http://localhost:3000/ask`, create a HELM account, and use **Devices** to approve the simulator’s pairing code.
+4. Open `http://localhost:3000` and select **Try HELM** to ask a market question immediately. To keep an account and pair a device, register and enter the simulator’s pairing code under **Glasses**.
 5. Hold the simulator control, speak when **LISTENING** appears, and release. Double-tap cancels capture. The menu offers a tap-to-start and tap-to-finish path.
 6. Configure and test a model in **Settings → AI Intelligence** for open-ended conversation. For a native single-owner install, start Ollama on the API host, run `ollama pull llama3.2:1b`, start HELM’s API with `HELM_AI_ALLOW_LOCAL=1`, then select **Ollama (local)** and model `llama3.2:1b`. Use `http://127.0.0.1:11434/v1` when the API and Ollama run on the same host outside containers. The built-in simulated account uses HELM’s local ledger and labels its receipts. [Ollama local API setup](https://docs.ollama.com/api/openai-compatibility)
 
@@ -51,6 +51,8 @@ Use “Alert me once when Bitcoin falls below 85000” for a one-time CoinGecko 
 
 Say “Mark resistance for ASTER” to show the estimated level as a labelled line on the chart. Say “Mark support and resistance on this chart” to use the active asset and timeframe. The estimates use the low and high of 20 prior regularly spaced CoinGecko price observations.
 
+“Show me Bitcoin’s chart for seven days”, “Mark resistance”, “Make it 30 days”, and “Same for Ethereum” work as one conversation. Explicit chart requests use direct market lookup after transcription. Follow-ups carry the selected token, timeframe and markers until you change them. Ask HELM shows that context beside the composer; use **New chat** to reset it. On the glasses, the chart opens directly and the response menu remains one tap away.
+
 ## Verification so far
 
 | Check | Observed result |
@@ -58,6 +60,7 @@ Say “Mark resistance for ASTER” to show the estimated level as a labelled li
 | Authenticated CoinGecko chart in Chromium | Seven-day Bitcoin chart rendered from 169 source observations. The 30-day follow-up reused the same conversation and rendered 721 observations. The observed request and canvas time was 3.0 and 2.3 seconds respectively. These two samples are a smoke check. |
 | Local Llama and audio | A synthesized free-form request passed through real faster-whisper and `llama3.2:1b` in Ollama. HELM returned a seven-day Bitcoin chart from 169 live CoinGecko observations in 18.5 seconds on the Windows test host. The typed request returned the seven-day chart in 8.5 seconds, and a follow-up changed the view to 30 days with 721 observations in 7.1 seconds. |
 | Warm-cache API latency | 20 serial seven-day Bitcoin chart requests returned in 14 ms at p50 and 24 ms at p95 on the local test host. This measures the API and excludes speech, model inference and rendering. |
+| Chart follow-ups and companion entry | A paired-device chat returned Bitcoin’s chart, marked resistance, switched to 30 days, then switched to Ethereum with the 30-day window and marker intact. The four warm text API calls took 106–215 ms. Synthesized speech through the final Windows setup took 7.9–11.7 seconds per warm request, excluding G2 rendering. A mobile browser guest completed the chart and resistance flow and restored it after reloading. |
 | Live research and comparison | ASTER resolved to CoinGecko ID `aster-2`. The API returned 13 available calculated metrics and a follow-up comparison with Hyperliquid. |
 | Live read-only monitoring | A Bitcoin alert stayed inactive until explicit approval, evaluated against fresh CoinGecko data and delivered one notification approximately 12 seconds after approval. |
 | Operator key exposure | The live chat response and 60 companion and G2 browser assets were checked for the operator key. All checks passed. |

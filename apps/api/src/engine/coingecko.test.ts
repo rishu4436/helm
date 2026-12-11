@@ -51,8 +51,15 @@ describe('CoinGecko market research', () => {
     const prior = priorResearch([{ role: 'assistant', cards: [result.card] }])
     expect(marketLevelRequest('Mark support and resistance on this chart', prior)?.query).toEqual({ view: 'chart', mark: 'both', assets: ['bitcoin'], days: 30 })
     expect(deterministicResearch('What about the last week?', prior)).toEqual({ view: 'chart', mark: 'resistance', assets: ['bitcoin'], days: 7 })
+    expect(deterministicResearch('Same for Ethereum', prior)).toEqual({ view: 'chart', mark: 'resistance', assets: ['Ethereum'], days: 30 })
+    expect(deterministicResearch('Could you make it ninety days?', prior)).toEqual({ view: 'chart', mark: 'resistance', assets: ['bitcoin'], days: 90 })
+    expect(marketLevelRequest("Mark Bitcoin’s resistance", prior)?.query?.days).toBe(30)
     expect(marketLevelRequest('Mark resistance for token')?.query).toBeUndefined()
     expect(marketLevelRequest('Alert me when Bitcoin breaks resistance')).toBeUndefined()
+  })
+
+  it.each(['Show me Bitcoin’s chart for seven days', 'Bitcoin chart over the past week', 'Could you show me how Bitcoin moved last week?', "Plot Bitcoin's price for 7 days"] as const)('recognizes the chart request %s', phrase => {
+    expect(deterministicResearch(phrase)).toEqual({ view: 'chart', days: 7, assets: ['Bitcoin'] })
   })
   it('accepts only bounded public-market intents from a JSON-only model', () => {
     expect(interpretMarketJson('{"kind":"research","query":{"view":"chart","assets":["Bitcoin"],"days":7}}')).toMatchObject({ kind: 'research', query: { days: 7 } })

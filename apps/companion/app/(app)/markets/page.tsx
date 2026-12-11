@@ -13,7 +13,23 @@ const ASSETS = ['BTC', 'ETH', 'SOL', 'BNB']
 
 function Markets() {
   const q = useSearchParams()
-  const [asset, setAsset] = useState((q.get('asset') ?? 'BTC').toUpperCase())
+  const initialAsset = q.get('asset')
+  const [booksOpen, setBooksOpen] = useState(Boolean(initialAsset))
+  return (
+    <div className="mx-auto max-w-5xl">
+      <PageHeader title="Markets" subtitle="Find a token chart or manage your price alerts." />
+      <IndependentResearch />
+      <PriceAlerts />
+      <details className="card mt-5 px-4 py-3" open={booksOpen} onToggle={e => setBooksOpen(e.currentTarget.open)}>
+        <summary className="cursor-pointer text-sm font-medium">Compare exchange order books</summary>
+        {booksOpen && <ExchangeBooks initialAsset={initialAsset ?? 'BTC'} />}
+      </details>
+    </div>
+  )
+}
+
+function ExchangeBooks({ initialAsset }: { initialAsset: string }) {
+  const [asset, setAsset] = useState(initialAsset.toUpperCase())
   const [product, setProduct] = useState<'spot' | 'perp'>('spot')
   const wl = useApi<{ source: string; items: Array<{ asset: string; price: string | null; at: string | null }> }>('/v1/markets/watchlist', { poll: 10000 })
   const mk = useApi<{ venues: Venue[] }>(`/v1/markets/${asset}?product=${product}`, { poll: 8000 })
@@ -24,11 +40,8 @@ function Markets() {
   const deepest = [...ok].sort((a, b) => Number(b.depthUsd10bps ?? 0) - Number(a.depthUsd10bps ?? 0))[0]
   return (
     <div>
-      <PageHeader title="Market intelligence" subtitle="Research an asset, compare its history or check current exchange order books." />
-      <IndependentResearch />
-      <PriceAlerts />
-      <section className="mt-8 flex flex-wrap items-end justify-between gap-3">
-        <div><h2 className="text-lg font-semibold">Exchange order books</h2><p className="text-sm text-graphite-400">Bid, ask and depth from public venue data.</p></div>
+      <section className="mt-4 flex flex-wrap items-end justify-between gap-3">
+        <p className="text-sm text-graphite-300">Bid, ask and depth from public venue data.</p>
         <div className="flex gap-2"><Segmented value={product} onChange={setProduct} options={[['spot', 'Spot'], ['perp', 'Perpetual']]} testId="mk-product" /><Btn onClick={() => { mk.reload(); wl.reload() }}>Refresh</Btn></div>
       </section>
       <div className="mb-6 mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -122,9 +135,9 @@ function IndependentResearch() {
     return load('/v1/market/research', { view, assets: view === 'compare' ? [first, second] : [first], days })
   }
 
-  return <Card title="Independent research">
+  return <Card title="Find a token">
     <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" onSubmit={e => { e.preventDefault(); void research() }}>
-      <label className="text-sm lg:col-span-2">Asset<input className="input mt-1" value={asset} onChange={e => setAsset(e.target.value)} placeholder="Name, symbol or platform:contract" required maxLength={120} /></label>
+      <label className="text-sm lg:col-span-2">Token<input className="input mt-1" value={asset} onChange={e => setAsset(e.target.value)} placeholder="e.g. Bitcoin or BTC" required maxLength={120} /></label>
       <label className="text-sm">View<select className="input mt-1" value={view} onChange={e => setView(e.target.value as MarketQuery['view'])}>
         <option value="overview">Overview</option><option value="chart">Price chart</option><option value="candles">Candlesticks</option><option value="analysis">Indicators</option><option value="compare">Comparison</option>
       </select></label>
@@ -132,7 +145,7 @@ function IndependentResearch() {
         {marketDays.map(d => <option key={d} value={d}>{d === 1 ? '24 hours' : `${d} days`}</option>)}
       </select></label>
       {view === 'compare' && <label className="text-sm lg:col-span-2">Compare with<input className="input mt-1" required maxLength={120} placeholder="Second asset" value={comparison} onChange={e => setComparison(e.target.value)} /></label>}
-      <Btn className="self-end justify-center" type="submit" variant="amber" busy={busy}>Research</Btn>
+      <Btn className="self-end justify-center" type="submit" variant="amber" busy={busy}>{view === 'chart' ? 'Show chart' : 'Show results'}</Btn>
     </form>
     <div className="mt-4 flex flex-wrap gap-2">
       {briefs.map(([scope, title]) => <Btn key={scope} disabled={busy} onClick={() => load('/v1/market/brief', { scope })}>{title}</Btn>)}

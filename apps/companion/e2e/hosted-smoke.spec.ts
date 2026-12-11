@@ -15,6 +15,7 @@ test.describe('hosted smoke', () => {
   test('landing interactive demo walks to a labelled simulated receipt', async ({ page }) => {
     const errs = watchErrors(page)
     await page.goto('/')
+    await page.getByText('Preview the glasses controls').click()
     await expect(page.getByText('SIMULATED SAMPLE DATA').first()).toBeVisible()
     const g2 = page.getByTestId('landing-g2')
     await page.getByTestId('demo-say').fill('Buy 50 dollars of ETH on Binance')
@@ -34,8 +35,8 @@ test.describe('hosted smoke', () => {
     await page.goto('/login?mode=register')
     await page.getByLabel(/email/i).fill(email)
     await page.getByLabel(/password/i).first().fill('correct horse battery staple')
-    await page.getByRole('button', { name: /create|register|sign up/i }).last().click()
-    await page.waitForURL(/\/(connect|dashboard)/, { timeout: 60_000 })
+    await page.getByRole('button', { name: 'Create account', exact: true }).click()
+    await page.waitForURL(/\/ask/, { timeout: 60_000 })
     expect(errs.filter(e => !/401|Failed to load resource|net::ERR/.test(e))).toEqual([])
   })
 
@@ -43,7 +44,7 @@ test.describe('hosted smoke', () => {
     const errs = watchErrors(page)
     await page.goto('/')
     await page.getByTestId('try-demo').first().click()
-    await page.waitForURL(/\/dashboard/, { timeout: 90_000 })
+    await page.waitForURL(/\/ask/, { timeout: 90_000 })
     await expect(page.getByTestId('guest-banner')).toBeVisible()
     await expect(page.getByText(/SIMULATED/).first()).toBeVisible()
     await settle(page, 2000)

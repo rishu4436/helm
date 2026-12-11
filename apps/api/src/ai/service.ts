@@ -27,7 +27,7 @@ import { resolvable } from '../routes/engine'
 import { agentView, checkPolicy, httpErr } from '../agents/service'
 import { audit } from '../audit'
 import type { CoinGecko } from '../engine/coingecko'
-import { deterministicBrief, deterministicResearch, interpretMarketJson, marketInterpretationPrompt, marketInterpretationSchema, marketLevelRequest, priorResearch, researchSummary, resolveMarketTimeframe, runBrief, runResearch } from './research'
+import { deterministicBrief, deterministicResearch, interpretMarketJson, marketChartClarification, marketInterpretationPrompt, marketInterpretationSchema, marketLevelRequest, pendingChartAsset, priorResearch, researchSummary, resolveMarketTimeframe, runBrief, runResearch } from './research'
 import { priceAlertPhrase } from '../engine/market-alerts'
 
 export interface AiCtx { prisma: PrismaClient; key: Buffer; adapters: AdapterFactory; env?: NodeJS.ProcessEnv; fetch?: typeof fetch; research?: CoinGecko }
@@ -576,8 +576,20 @@ export async function chatTurn(ctx: AiCtx, userId: string, b: { message: string;
   let conv = b.conversationId ? await ctx.prisma.aiConversation.findFirst({ where: { id: b.conversationId, userId, deviceId } }) : null
   if (b.conversationId && !conv) throw httpErr(404, 'NOT_FOUND', 'Conversation not found')
   if (!conv) conv = await ctx.prisma.aiConversation.create({ data: { userId, channel, deviceId, title: text.slice(0, 60) || 'Conversation' } })
-  const history = await ctx.prisma.aiMessage.findMany({ where: { conversationId: conv.id, userId }, orderBy: [{ at: 'desc' }, { id: 'desc' }], take: 12 })
-  const marketContext = priorResearch(history)
+  const scope = { conversationId: conv.id, userId }
+  const orderBy = [{ at: 'desc' }, { id: 'desc' }] as const
+  const history = b.conversationId ? await ctx.prisma.aiMessage.findMany({ where: scope, orderBy: [...orderBy], take: 12 }) : []
+  let marketContext = priorResearch(history)
+  if (!marketContext && history.length === 12) {
+    const lastMarket = await ctx.prisma.aiMessage.findFirst({
+      where: { ...scope, role: 'assistant', OR: [
+        { cards: { array_contains: [{ kind: 'market' }] } },
+        { cards: { array_contains: [{ kind: 'clarify', data: { market: {} } }] } },
+      ] },
+      orderBy: [...orderBy], select: { role: true, cards: true },
+    })
+    if (lastMarket) marketContext = priorResearch([lastMarket])
+  }
   await ctx.prisma.aiMessage.create({ data: { conversationId: conv.id, userId, role: 'user', content: text } })
   const tools = makeTools(ctx, userId, channel, marketContext, deviceId, text)
   const done = async (o: Omit<ChatTurnOut, 'conversationId'>, intent?: HelmIntent | null) => {
@@ -608,15 +620,19 @@ export async function chatTurn(ctx: AiCtx, userId: string, b: { message: string;
 
   // Hybrid: clear structured commands are handled deterministically (fast, free, no key needed).
   const levelRequest = marketLevelRequest(text, marketContext)
+  const askMarket = levelRequest?.query ?? deterministicResearch(text, marketContext)
+  const clarification = marketChartClarification(text, Boolean(marketContext?.coins.length), Boolean(askMarket))
+  if (clarification) {
+    return done({ text: clarification.question, cards: [{ kind: 'clarify', data: clarification }], engine: 'deterministic', provider: null, model: null, fallback: null, usage: null, toolCalls: [] })
+  }
   if (levelRequest && !levelRequest.query) {
     const level = levelRequest.mark === 'both' ? 'support and resistance' : levelRequest.mark
-    const question = `Which token? Say “mark ${level} for” followed by its name.`
-    return done({ text: question, cards: [{ kind: 'clarify', data: { question } }], engine: 'deterministic', provider: null, model: null, fallback: null, usage: null, toolCalls: [] })
+    const question = `Which token should I mark ${level} for?`
+    return done({ text: question, cards: [{ kind: 'clarify', data: { question, market: pendingChartAsset(levelRequest.days, levelRequest.mark) } }], engine: 'deterministic', provider: null, model: null, fallback: null, usage: null, toolCalls: [] })
   }
-  if (levelRequest && !ctx.research?.enabled) {
+  if ((levelRequest || (askMarket && /\b(?:chart|plot|graph|candles?|candlesticks?)\b/i.test(text))) && !ctx.research?.enabled) {
     return done({ text: 'CoinGecko market research is currently unavailable.', cards: [], engine: 'deterministic', provider: null, model: null, fallback: null, usage: null, toolCalls: [] })
   }
-  const askMarket = levelRequest?.query ?? deterministicResearch(text, marketContext)
   const askBrief = deterministicBrief(text)
   const marketQuery = ctx.research?.enabled ? askMarket : undefined
   const brief = ctx.research?.enabled ? askBrief : undefined
@@ -630,7 +646,7 @@ export async function chatTurn(ctx: AiCtx, userId: string, b: { message: string;
   }
   let fallbackTurn: ReturnType<typeof deterministic> | undefined
   const fallback = () => fallbackTurn ??= deterministic()
-  const preferAi = !marketQuery?.mark && (b.preferAi ?? Boolean(publicResearch && ctx.research?.enabled && !marketContext?.pending))
+  const preferAi = !marketQuery?.mark && (b.preferAi ?? (!marketQuery && (channel !== 'web' || Boolean(brief))))
   let det = preferAi ? null : await fallback()
   if (det) return done({ text: det.text, cards: det.cards, engine: 'deterministic', provider: null, model: null, fallback: null, usage: null, toolCalls: [] }, det.intent)
 
@@ -668,7 +684,7 @@ export async function chatTurn(ctx: AiCtx, userId: string, b: { message: string;
       const notes = [...errors.length ? [errors.join('; ')] : [], ...c.portfolioAccess ? [] : [`${c.label} is not authorised for portfolio data; only public market data was shared with it`]]
       const fb = notes.length ? notes.join('. ') : null
       // Local models can use the compact research contract without receiving the full tool catalogue.
-      if (caps.json && ctx.research?.enabled && (b.preferAi || publicResearch) && !preparesOrder && (info.local || !canTools)) {
+      if (caps.json && ctx.research?.enabled && (preferAi || publicResearch) && !preparesOrder && (info.local || !canTools)) {
         const classified = await chatFn({ model: c.model, json: true, jsonSchema: marketInterpretationSchema, temperature: 0, maxTokens: 96,
           messages: [{ role: 'system', content: marketInterpretationPrompt(marketContext) }, { role: 'user', content: text.slice(0, 750) }] })
         const intent = interpretMarketJson(classified.text)

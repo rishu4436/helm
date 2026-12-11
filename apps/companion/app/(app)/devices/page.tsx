@@ -26,16 +26,16 @@ export default function Devices() {
   const revoked = (ds.data?.devices ?? []).filter(d => d.revokedAt)
   return (
     <div>
-      <PageHeader kicker="GLASSES" title="Devices" subtitle="Open HELM on your G2. It shows a short pairing code — enter it here. Glasses get a short-lived HELM device session, never your exchange keys." />
+      <PageHeader title="Your glasses" subtitle="Open HELM on your Even G2 and enter the code you see on the display." />
       <div className="grid gap-6 lg:grid-cols-[420px_1fr]">
         <Card title="Pair new glasses">
           <form onSubmit={e => { e.preventDefault(); void approve() }} className="space-y-3">
             <Field label="Pairing code"><input className="input num text-lg tracking-[0.35em] uppercase" value={code} onChange={e => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} maxLength={8} required placeholder="K7M4Q2" data-testid="pair-code" /></Field>
             <Field label="Device name"><input className="input" value={label} onChange={e => setLabel(e.target.value)} maxLength={40} /></Field>
-            <Btn type="submit" variant="amber" busy={busy} testId="pair-approve">Approve glasses</Btn>
+            <Btn type="submit" variant="amber" busy={busy} testId="pair-approve">Pair glasses</Btn>
           </form>
           {msg && <p role="status" className={`mt-3 text-sm ${msg.ok ? 'text-up' : 'text-down'}`}>{msg.text}</p>}
-          <ol className="mt-5 space-y-1 text-xs text-graphite-500"><li>1. On the glasses: HELM → Pair.</li><li>2. Type the code shown on the lens.</li><li>3. Codes expire after a few minutes and work once.</li></ol>
+          <p className="mt-4 text-sm text-graphite-300">If your code expires, open Pair on the glasses for a new one.</p>
         </Card>
         <Card title={`Paired (${active.length})`} pad={false}>
           {!ds.data ? <div className="p-5"><Skeleton h="h-24" /></div> : active.length === 0 ? <div className="p-5"><Empty title="No paired glasses" hint="Pair your G2 with the code it shows." /></div> : (

@@ -8,8 +8,8 @@ import { API, asDemo, demoToken, settle, shot, watchErrors } from './helpers'
 const PAGES: Array<[string, string, RegExp]> = [
   ['/dashboard', 'dashboard', /Good to see you/], ['/portfolio', 'portfolio', /Holdings across/], ['/positions', 'positions', /Open positions/],
   ['/terminal', 'terminal', /Trade any connected/], ['/protect', 'protect', /Every entry can carry/], ['/recipes', 'recipes', /Recipes|routines/i],
-  ['/voice', 'voice', /Voice Studio|Talk to HELM/i], ['/shield', 'shield', /Shield/], ['/pulse', 'pulse', /Activity & alerts/], ['/markets', 'markets', /best price/],
-  ['/vision', 'vision', /Vision/], ['/devices', 'devices', /Devices/], ['/history', 'history', /Every order/], ['/connect', 'exchanges', /Exchanges/],
+  ['/voice', 'voice', /Voice Studio|Talk to HELM/i], ['/shield', 'shield', /Shield/], ['/pulse', 'pulse', /Activity & alerts/], ['/markets', 'markets', /Markets/],
+  ['/vision', 'vision', /Vision/], ['/devices', 'devices', /Your glasses/], ['/history', 'history', /Every order/], ['/connect', 'exchanges', /Exchanges/],
   ['/capabilities', 'capabilities', /Capability/], ['/security', 'security', /Security/], ['/settings', 'settings', /Settings/], ['/diagnostics', 'diagnostics', /Diagnostics/],
 ]
 
@@ -17,6 +17,7 @@ test.describe('public', () => {
   test('landing runs the real G2 controller on labelled sample data: voice → Which account? → review → Cancel default → receipt', async ({ page }) => {
     const errs = watchErrors(page)
     await page.goto('/')
+    await page.getByText('Preview the glasses controls').click()
     await expect(page.getByText('SIMULATED SAMPLE DATA').first()).toBeVisible()
     const g2 = page.getByTestId('landing-g2')
     await expect(g2).toContainText('has no stop') // Home leads with what needs attention
@@ -50,9 +51,10 @@ test.describe('public', () => {
     await shot(page, '03-register')
     await page.getByLabel(/email/i).fill(email)
     await page.getByLabel(/password/i).first().fill('correct horse battery staple')
-    await page.getByRole('button', { name: /create|register|sign up/i }).last().click()
-    await page.waitForURL(/\/(connect|dashboard)/)
+    await page.getByRole('button', { name: 'Create account', exact: true }).click()
+    await page.waitForURL(/\/ask/)
     await settle(page)
+    await page.getByText('More tools', { exact: false }).first().click()
     await page.getByRole('button', { name: 'Sign out' }).first().click()
     await page.waitForURL(/\/login/)
     await page.getByLabel(/email/i).fill(email)
@@ -62,7 +64,7 @@ test.describe('public', () => {
     await shot(page, '04-login-error')
     await page.getByLabel(/password/i).first().fill('correct horse battery staple')
     await page.getByRole('button', { name: /sign in|log in/i }).last().click()
-    await page.waitForURL(/\/(connect|dashboard)/)
+    await page.waitForURL(/\/ask/)
     expect(errs.filter(e => !/401|Failed to load resource/.test(e))).toEqual([])
   })
 

@@ -58,6 +58,7 @@ services:
     environment:
       HELM_STT_MODEL: "${HELM_STT_MODEL:-base}"
       HELM_STT_LANGUAGE: "${HELM_STT_LANGUAGE:-}"
+      HELM_STT_INTERACTIVE_COMPUTE: "${HELM_STT_INTERACTIVE_COMPUTE:-}"
       HF_HOME: /stt-cache
     volumes: [helm-stt-cache:/stt-cache]
     healthcheck:

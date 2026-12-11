@@ -316,6 +316,7 @@ export class Controller {
   async startPractice() {
     if (!this.practiceFactory) return
     this.backend = this.practiceFactory()
+    this.askConv = null
     const keep = this.prefs
     try { await this.refresh(true) } catch { /* local */ }
     this.prefs = withDefaults({ ...this.prefs, mode: keep.mode, onboarding: { ...keep.onboarding, stage: 'practice' } })
@@ -324,6 +325,7 @@ export class Controller {
   }
   async finishPractice() {
     this.backend = this.real
+    this.askConv = null
     try { await this.refresh(true) } catch { /* stale */ }
     await this.savePrefs({ onboarding: { completedAt: new Date(this.now()).toISOString(), skippedAt: null, stage: 'done' } })
     return this.replaceRoot(this.onboardDoneView())
@@ -1059,10 +1061,8 @@ export class Controller {
   }
 
   // ---------------- ASK HELM (G2 conversation) ----------------
-  /** Conversation context survives follow-ups; it resets after 10 min idle or "New conversation". */
-  private askConv: { id: string | null; at: number } = { id: null, at: 0 }
+  private askConv: string | null = null
   private askRecording: { hold: boolean; ready: Promise<boolean>; outcome: 'pending' | 'send' | 'cancel' } | null = null
-  private askConvId() { return this.now() - this.askConv.at > 600_000 ? null : this.askConv.id }
   async askListen(hold = false): Promise<unknown> {
     if (this.askRecording) return
     const examples = ["Show me Bitcoin's seven-day chart", 'Analyse ASTER', "What's my portfolio worth?", 'Alert me when ETH drops below 2500']
@@ -1114,16 +1114,17 @@ export class Controller {
   /** Typed or spoken question → server (deterministic or the user's own AI) → answer + the next safe step. */
   async ask(input: { transcript?: string; audioBase64?: string; sampleRate?: number }): Promise<unknown> {
     let r: AskResult
-    try { r = await this.load('Thinking', () => this.backend.ask(input, this.askConvId())) } catch (e) { if (e instanceof Canceled) return; return this.fail('ASK HELM', e) }
+    try { r = await this.load(input.audioBase64 ? 'Understanding speech' : 'Finding answer', () => this.backend.ask(input, this.askConv)) } catch (e) { if (e instanceof Canceled) return; return this.fail('ASK HELM', e) }
     if (r.needsTyping) return this.push(this.recoveryView('ASK HELM', r.message ?? 'Speech-to-text unavailable', [{ id: 'retry', label: 'Try again' }, { id: 'back', label: 'Back' }], { onItem: it => (it.id === 'retry' ? this.askListen() : this.back()) }))
-    this.askConv = { id: r.conversationId, at: this.now() }
+    this.askConv = r.conversationId
     this.log(`ask completed with ${r.engine}`)
     const market = V.asMarketCard(r)
     const brief = V.asMarketBrief(r)
     if (!market && !brief) return this.push(this.askAnswerView(r))
-    await this.push(this.askAnswerView(r))
-    if (market) return this.push(this.marketDetails(market))
-    return this.push(this.marketBriefDetails(brief!))
+    // Keep the answer one tap away without sending an intermediate screen to the glasses.
+    if (this.view && !this.view.transient) this.stack.push(this.view)
+    this.stack.push(this.askAnswerView(r))
+    return this.show(market ? this.marketDetails(market) : this.marketBriefDetails(brief!))
   }
   private askAnswerView(r: AskResult): View {
     const items = V.askItems(r)
@@ -1166,7 +1167,7 @@ export class Controller {
           return run()
         }
         if (it.id === 'follow') return this.askListen()
-        if (it.id === 'new') { this.askConv = { id: null, at: 0 }; return this.askListen() }
+        if (it.id === 'new') { this.askConv = null; return this.askListen() }
         return this.back()
       },
     }

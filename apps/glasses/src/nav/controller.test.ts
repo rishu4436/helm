@@ -482,4 +482,24 @@ describe('controller · HELM Agents on G2', () => {
     expect(r.last().texts.find(t => t.name === 'note')?.text).not.toMatch(/\$\d/)
     expect(r.list()).toContain('Ask a follow-up')
   })
+  it('opens the chart directly and keeps its conversation until the user starts a new one', async () => {
+    const r = rig(); await r.c.start()
+    const ids: Array<string | null> = []
+    r.b.ask = async (_input, id) => {
+      ids.push(id)
+      return { conversationId: 'market-thread', text: 'Bitcoin', engine: 'deterministic', provider: null, model: null, fallback: null,
+        cards: [{ kind: 'market', data: { title: 'Bitcoin', view: 'chart', source: 'CoinGecko', days: 7, updatedAt: null, stale: false, limitations: [],
+          series: [{ id: 'bitcoin', name: 'Bitcoin', symbol: 'BTC', price: 2, change24h: null, returnPct: null, intervalMinutes: null, observations: 2, points: [[1, 1], [2, 2]], metrics: [] }] } }] }
+    }
+    const initial = r.shown.length
+    await r.c.ask({ transcript: 'Bitcoin chart' })
+    expect(r.shown.slice(initial).map(spec => spec.key)).toEqual(['ask-market-0'])
+    r.advance(600_001)
+    await r.c.ask({ transcript: 'Make it thirty days' })
+    expect(ids).toEqual([null, 'market-thread'])
+    await r.c.back()
+    await r.tap(/New conversation/)
+    await r.tap(/Bitcoin/)
+    expect(ids.at(-1)).toBeNull()
+  })
 })

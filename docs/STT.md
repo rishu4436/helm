@@ -10,7 +10,11 @@ G2 streams 16 kHz mono PCM16 from its microphones (`audioControl`). The glasses 
 
 HELM application routes only accept real transcription services. Scripted adapters and synthetic audio fixtures are for isolated tests.
 
-Every transcript still goes through the deterministic parser → account resolver → preview → explicit confirm. Speech never places an order by itself.
+Clear chart and chart-level requests go directly from the transcript to market lookup. Open-ended questions can use a configured model. Trade requests still require preview and explicit confirmation.
+
+Ask HELM uses a narrower first decoding pass for short utterances. Low-confidence voiced results get a wider retry, while likely silence goes directly to recovery. The voice API returns `Server-Timing` for transcription and the answer so the two stages can be measured separately.
+
+On the December 11 Windows test host, the multilingual `base` model using `int8_float32` completed eight requests from four synthesized chart utterances with the expected asset, window and markers. Warm voice API calls took 3.3–4.9 seconds with only that model loaded. The same host exceeded the voice timeout in earlier `float32` chart runs. The final local setup used `HELM_STT_INTERACTIVE_COMPUTE=int8_float32` for initial Ask HELM transcription and kept the standard model available for other routes and low-confidence retries. Its warm sequence took 7.9–11.7 seconds per request. A trade fixture lost its opening verb in the single-model `int8_float32` trial. The interactive setting is opt-in for `pnpm stt:serve` and Compose. Timings start at audio submission and exclude G2 rendering.
 
 ## Run
 ```

@@ -11,6 +11,7 @@ const bitcoin = { id: 'bitcoin', name: 'Bitcoin', symbol: 'btc' }
 const updatedAt = new Date().toISOString()
 const now = Date.parse(updatedAt)
 const outbound: string[] = []
+const transcripts: string[] = []
 let app: FastifyInstance
 const headers = (token: string) => ({ authorization: `Bearer ${token}` })
 
@@ -26,7 +27,12 @@ beforeAll(async () => {
     if (path.pathname.endsWith('/markets')) return Response.json([{ ...bitcoin, current_price: 52000, market_cap: 1e12, total_volume: 20e9, price_change_percentage_24h: 1, last_updated: updatedAt }])
     return new Response(null, { status: 404 })
   }
-  app = await buildApp({ prisma, credentialKey: randomBytes(32), coinGeckoFetch: fetchFixture, rateLimitScale: 100 })
+  const aiFetch: typeof fetch = async url => {
+    const path = new URL(String(url))
+    expect(path.pathname).toBe('/v1/audio/transcriptions')
+    return Response.json({ text: transcripts.shift() })
+  }
+  app = await buildApp({ prisma, credentialKey: randomBytes(32), coinGeckoFetch: fetchFixture, aiFetch, rateLimitScale: 100 })
 })
 afterAll(async () => { vi.unstubAllEnvs(); await app?.close(); await prisma.$disconnect() })
 
@@ -66,10 +72,48 @@ describe('market assistant integration against a controlled provider fixture', (
     expect(marked.statusCode, marked.body).toBe(200)
     expect(marked.json().cards[0]).toMatchObject({ kind: 'market', data: { days: 30, levels: [{ kind: 'resistance', price: null }] } })
     expect(marked.json().text).toContain('Resistance unavailable')
+    const longer = await app.inject({ method: 'POST', url: '/v1/ai/chat', headers: headers(first), payload: { message: 'Make it ninety days', conversationId } })
+    expect(longer.json()).toMatchObject({ engine: 'deterministic', cards: [{ kind: 'market', data: { days: 90, mark: 'resistance', series: [{ id: 'bitcoin' }] } }] })
+    for (let i = 0; i < 6; i++) {
+      const incidental = await app.inject({ method: 'POST', url: '/v1/ai/chat', headers: headers(first), payload: { message: 'Latest news', conversationId } })
+      expect(incidental.statusCode).toBe(200)
+    }
+    const afterGap = await app.inject({ method: 'POST', url: '/v1/ai/chat', headers: headers(first), payload: { message: 'Seven days', conversationId } })
+    expect(afterGap.json()).toMatchObject({ engine: 'deterministic', cards: [{ kind: 'market', data: { days: 7, mark: 'resistance', series: [{ id: 'bitcoin' }] } }] })
     expect(await prisma.tradingAccount.count({ where: { userId: owner.id } })).toBe(0)
     const admin = await app.inject({ method: 'GET', url: '/v1/admin/market-usage', headers: headers(owner.token) })
     expect(admin.statusCode).toBe(404)
     expect(outbound.some(p => p.endsWith('/market_chart'))).toBe(true)
+  })
+
+  it('retains the requested chart window while waiting for a token', async () => {
+    const owner = await user()
+    const request = (message: string, conversationId?: string) => app.inject({ method: 'POST', url: '/v1/ai/chat', headers: headers(owner.token), payload: { message, conversationId } })
+    const first = (await request('Mark resistance for 30 days')).json()
+    expect(first.text).toMatch(/which token/i)
+    expect((await request('Bitcoin', first.conversationId)).json().cards[0]).toMatchObject({ kind: 'market', data: { days: 30, mark: 'resistance', series: [{ id: 'bitcoin' }] } })
+    expect((await request('Make it 14 days', first.conversationId)).json().text).toMatch(/which chart window/i)
+  })
+
+  it('uses the chart path for spoken requests even with a model connection', async () => {
+    const owner = await user()
+    const cfg = await app.inject({ method: 'POST', url: '/v1/ai/configs', headers: headers(owner.token), payload: {
+      provider: 'openai', model: 'gpt-4o-mini', apiKey: 'stt-fixture-key', sttEnabled: true,
+    } })
+    expect(cfg.statusCode, cfg.body).toBe(200)
+    const device = await pair(owner.token)
+    transcripts.push('Show me Bitcoin’s chart for seven days', 'Mark resistance', 'Make it thirty days')
+    let conversationId: string | undefined
+    for (const [days, mark] of [[7, undefined], [7, 'resistance'], [30, 'resistance']] as const) {
+      const res = await app.inject({ method: 'POST', url: '/v1/ai/voice', headers: headers(device), payload: {
+        audioBase64: Buffer.alloc(16_000).toString('base64'), conversationId,
+      } })
+      expect(res.statusCode, res.body).toBe(200)
+      expect(res.json()).toMatchObject({ engine: 'deterministic', sttProvider: 'byok:openai', cards: [{ kind: 'market', data: { days, ...(mark && { mark }), series: [{ id: 'bitcoin' }] } }] })
+      expect(res.headers['server-timing']).toMatch(/stt;dur=\d+, answer;dur=\d+/)
+      conversationId = res.json().conversationId
+    }
+    expect(transcripts).toHaveLength(0)
   })
 
   it('requires alert approval and delivers a fresh one-time notification across concurrent worker attempts', async () => {

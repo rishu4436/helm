@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { CoinGecko, ResearchError } from '../engine/coingecko'
 
 const choice = z.object({ id: assetIdSchema, name: z.string().max(120), symbol: z.string().max(32) })
-const pendingSchema = z.object({ query: marketQuerySchema, unresolved: z.string().max(120), candidates: z.array(choice).max(6) })
+const pendingSchema = z.object({ query: marketQuerySchema, unresolved: z.string().max(120), candidates: z.array(choice).max(6), awaitingAsset: z.boolean().optional() })
 type Pending = z.infer<typeof pendingSchema>
 type Prior = { query: MarketQuery; coins: z.infer<typeof choice>[]; pending?: Pending }
 
@@ -53,25 +53,60 @@ export function priorResearch(history: readonly { role: string; cards: unknown }
   }
 }
 
-const duration = /\b(?:(24)[- ]?(?:h(?:ours?)?)|(7|30|90|365)[- ]?(?:d(?:ays?)?)|(seven|thirty|ninety)[- ]days?|(today|(?:a|one|the last)[- ](?:day|week|month|year)|last (?:day|week|month|year))|(?:a|one)[- ]year)\b/i
+const duration = /\b(?:(24)[- ]?h(?:ours?)?|(1|7|30|90|365)[- ]?d(?:ays?)?|(one|seven|thirty|ninety)[- ]days?|today|(?:the )?(?:last|past|previous|a|one)[- ](?:day|week|month|year))\b/i
 function readDays(text: string): MarketQuery['days'] | undefined {
   const match = duration.exec(text)
   if (!match) return
   const value = match[0].toLowerCase()
-  if (/24|today|\bday$/.test(value) && !match[2] && !match[3]) return 1
-  if (/7|seven|week/.test(value) && !/365/.test(value)) return 7
-  if (/30|thirty|month/.test(value)) return 30
-  if (/90|ninety/.test(value)) return 90
+  if (match[2]) return Number(match[2]) as MarketQuery['days']
+  if (/seven|week/.test(value)) return 7
+  if (/thirty|month/.test(value)) return 30
+  if (/ninety/.test(value)) return 90
+  if (/24|today|days?$/.test(value)) return 1
   return 365
 }
 
+function cleanMarketText(input: string) {
+  return input.trim().replace(/[’‘]/g, "'").replace(/[?.!,]+$/, '').replace(/\s+/g, ' ')
+    .replace(/^(?:(?:could|can|would) you\s+)?(?:please\s+)?/i, '').replace(/,?\s+please$/i, '')
+}
+
+function withoutDuration(text: string) {
+  return text.replace(duration, ' ').replace(/\s+/g, ' ').trim()
+    .replace(/\s+(?:over|during|across|for|in|on|to|of|since)(?: (?:the|past|last|previous|trailing))*$/i, '').trim()
+}
+
+const timeframeLead = /^(?:(?:what about|how about|and|now|show(?: me| that)?|switch|change|set|make it|do it|keep it|use|go to|zoom (?:in|out)(?: to cover)?)(?:(?: it)? (?:for|over|to|the|past|last|previous))*|(?:for|over)?)$/i
+function isDurationOnlyFollowup(input: string) {
+  const text = cleanMarketText(input)
+  return Boolean(readDays(text)) && timeframeLead.test(text.replace(duration, ' ').replace(/\s+/g, ' ').trim())
+}
+
 function marketTimeframeFollowup(input: string, prior?: Prior): MarketQuery | undefined {
-  if (!prior || prior.pending) return
-  const text = input.trim().replace(/[?.!]+$/, '').trim()
-  const days = readDays(text)
-  const prefix = text.replace(duration, '').trim()
-  if (!days || !/^(?:what about|and|now|show me|switch to|use|for|(?:(?:could|can|would) you )?zoom (?:in|out)(?: to cover)?)(?: (?:for|to|the))*$/i.test(prefix)) return
-  return { ...prior.query, view: prior.query.view === 'overview' ? 'chart' : prior.query.view, days }
+  if (!prior || prior.pending || !isDurationOnlyFollowup(input)) return
+  return { ...prior.query, view: prior.query.view === 'overview' ? 'chart' : prior.query.view, days: readDays(input)! }
+}
+
+export function marketChartClarification(input: string, hasContext: boolean, hasQuery: boolean): { question: string; market?: Pending } | undefined {
+  const text = cleanMarketText(input)
+  const explicitWindow = text.match(/\b(\d+)[- ]*(hours?|days?|weeks?|months?|years?)\b/i)
+  if (explicitWindow && !readDays(explicitWindow[0]) && (hasQuery || /\b(?:chart|plot|candles?|resist[ae]nce)\b/i.test(text)
+    || (hasContext && timeframeLead.test(text.replace(explicitWindow[0], ' ').trim())))) {
+    return { question: 'Which chart window? Say 1, 7, 30, 90, or 365 days.' }
+  }
+  if (!hasContext && (isDurationOnlyFollowup(text) || /^(?:(?:show(?: me)?|open|pull up) )?(?:(?:the|its|this|that) )?chart$/i.test(withoutDuration(text)))) {
+    const days = readDays(text)
+    return { question: days ? `Which token for the ${days}-day chart?` : 'Which token would you like to chart?', market: pendingChartAsset(days) }
+  }
+}
+
+export function pendingChartAsset(days: MarketQuery['days'] = 7, mark?: MarketQuery['mark']): Pending {
+  return { query: { view: 'chart', days, assets: ['token'], mark }, unresolved: 'token', candidates: [], awaitingAsset: true }
+}
+
+const pointsToActiveAsset = /^(?:it|its|this|that|(?:(?:the|this|that|same|current) )?(?:token|coin|asset|chart))$/i
+function refersToCoin(target: string, coin: Prior['coins'][number]) {
+  return [coin.id, coin.name, coin.symbol].some(value => value.toLowerCase() === target.toLowerCase())
 }
 
 export function resolveMarketTimeframe(input: string, query: MarketQuery, prior?: Prior): MarketQuery {
@@ -81,58 +116,67 @@ export function resolveMarketTimeframe(input: string, query: MarketQuery, prior?
   if (explicit) return { ...query, days: explicit }
   const mentionsTime = /\b(?:today|yesterday|hours?|days?|weeks?|months?|years?|din|haft[ae]|mahin[ae]|saal)\b|दिन|हफ्त|हफ़्त|सप्ताह|महीन|साल|घंट/iu.test(input)
   if (mentionsTime) return query
-  const sameAssets = prior && query.assets.length === prior.coins.length && query.assets.every((asset, index) => {
-    const { id, name, symbol } = prior.coins[index]!
-    return [id, name, symbol].some(value => value.toLowerCase() === asset.toLowerCase())
-  })
+  const sameAssets = prior && query.assets.length === prior.coins.length && query.assets.every((asset, index) => refersToCoin(asset, prior.coins[index]!))
   return { ...query, days: sameAssets ? prior.query.days : 7 }
 }
 
-export function marketLevelRequest(input: string, prior?: Prior) {
-  const text = input.trim().replace(/[’‘]/g, "'").replace(/[?.!]+$/, '').trim()
-  const stripped = text.replace(duration, '').replace(/\s+/g, ' ').trim()
-    .replace(/\b(?:over|during|for|in|on)(?: (?:the|past|last|previous|trailing))*$/i, '').trim()
-  const match = stripped.match(/^(?:(?:can|could|would) you )?(?:please )?(?:(?:(?:mark|draw|plot|show|highlight|identify)(?: me)?|what is|what's|where is) (?:the )?)?(support|resist[ae]nce)(?: (?:and|&) (support|resist[ae]nce))?(?: (?:lines?|levels?))?(?: (?:for|of|on) (.+))?$/i)
+export function marketLevelRequest(input: string, prior?: Prior): { mark: NonNullable<MarketQuery['mark']>; days: MarketQuery['days']; query?: MarketQuery } | undefined {
+  const text = cleanMarketText(input)
+  const stripped = withoutDuration(text)
+  const match = stripped.match(/^(?:(?:(?:mark|draw|plot|show|highlight|identify|add)(?: me)?|what is|what's|where is|where's) (?:the )?)?(?:(.+?)'s )?(support|resist[ae]nce)(?: (?:and|&) (support|resist[ae]nce))?(?: (?:lines?|levels?))?(?: (?:for|of|on) (.+))?$/i)
   if (!match) return
-  const [, first, second, named] = match
+  const [, possessive, first, second, named] = match
   const mark = second && first!.toLowerCase() !== second.toLowerCase() ? 'both' : /^support$/i.test(first!) ? 'support' : 'resistance'
-  const target = named?.replace(/^(?:the )?(?:chart (?:for|of) |token (?=\S)|coin (?=\S))/i, '')
+  const target = (named ?? possessive)?.replace(/^(?:the )?(?:chart (?:for|of) |token (?=\S)|coin (?=\S))/i, '')
     .replace(/(?:'s)? (?:price )?chart$/i, '').trim()
-  const useContext = !target || /^(?:it|this|that|(?:the |this |that )?(?:token|coin|asset|chart))$/i.test(target)
-  const inContext = useContext && !prior?.pending && prior?.query.assets.length === 1
-  const asset = useContext ? (inContext ? prior.query.assets[0] : undefined) : target
-  const days = readDays(text) ?? (inContext ? prior.query.days : 7)
+  const useContext = !target || pointsToActiveAsset.test(target)
+  const active = prior?.coins.length === 1 ? prior.coins[0] : undefined
+  const asset = useContext ? active?.id : target
+  const days = readDays(text) ?? (prior && active && (useContext || refersToCoin(target!, active)) ? prior.query.days : 7)
   const query = marketQuerySchema.safeParse({ view: 'chart', assets: [asset], days, mark })
-  return { mark, query: query.success ? query.data : undefined }
+  return { mark, days, query: query.success ? query.data : undefined }
 }
 
 export function deterministicResearch(input: string, prior?: Prior): MarketQuery | undefined {
-  const t = input.trim().replace(/[’‘]/g, "'").replace(/[?.!]+$/, '').trim()
+  const t = cleanMarketText(input)
   const selected = prior?.pending?.candidates.find(c => c.id === t.toLowerCase() || c.name.toLowerCase() === t.toLowerCase())
   if (selected && prior?.pending) return { ...prior.query, assets: prior.query.assets.map(a => a === prior.pending!.unresolved ? selected.id : a) }
   if (/\b(?:my|our|buy|sell|portfolio|position|liquidation|leverage|balance|agent|monitor|notify|alert|long|short|close|order)\b/i.test(t)) return
+  if (prior?.pending?.awaitingAsset && !pointsToActiveAsset.test(t) && /^(?:id:)?[\p{L}\d][\p{L}\d._-]*(?: [\p{L}\d][\p{L}\d._-]*){0,2}$/u.test(t)
+    && !/\b(?:chart|resist[ae]nce|price|about|days?|weeks?|months?|years?)\b/i.test(t) && t.length <= 120) {
+    return { ...prior.query, assets: [t] }
+  }
   const days = readDays(t)
   const timeframe = marketTimeframeFollowup(t, prior)
   if (timeframe) return timeframe
   const ohlc = /\b(?:candles?|candlesticks?|ohlc)\b/i.test(t)
-  const cleaned = t.replace(duration, '').replace(/\b(?:candles?|candlesticks?|ohlc)(?: chart)?\b/gi, 'chart')
-    .replace(/\s+/g, ' ').trim().replace(/\b(?:over|during|for|in|on)(?: the)?$/i, '').trim()
+  const cleaned = withoutDuration(t).replace(/\b(?:candles?|candlesticks?|ohlc)(?: chart)?\b/gi, 'chart')
+  const switchAsset = cleaned.match(/^(?:same for|do (?:it|the same) for|switch (?:the chart )?to) (.+)$/i)
+    ?? cleaned.match(/^(?:what about|how about) ([\p{L}][\p{L}\p{N}._-]{1,28})$/iu)
+  if (prior && !prior.pending && prior.query.assets.length === 1 && switchAsset && !pointsToActiveAsset.test(switchAsset[1]!)) {
+    const switched = marketQuerySchema.safeParse({ ...prior.query, assets: [switchAsset[1]!.replace(/(?:'s)? (?:price )?chart$/i, '')], days: days ?? prior.query.days })
+    if (switched.success) return switched.data
+  }
   const comp = cleaned.match(/^compare (.+?) (?:with|and|versus|vs\.?|against) (.+)$/i)
   let query: unknown
   if (comp) {
     const lhs = /^(?:it|this|that|them)$/i.test(comp[1]!) ? prior?.query.assets[0] : comp[1]
     if (lhs) query = { view: 'compare', assets: [lhs, comp[2]], days: days ?? prior?.query.days ?? 7 }
   } else {
-    const m = cleaned.match(/^(?:(?:show(?: me)?|display|give me) (?:the )?|what(?: is|'s) (?:the )?)?(?:chart (?:for|of)|price of|overview of) (.+)$/i)
-    const suffix = cleaned.match(/^(?:show(?: me)?|display|give me) (?:the )?(.+?)(?:'s)?\s+chart$/i)
+    const m = cleaned.match(/^(?:(?:show(?: me)?|display|give me) (?:the )?|what(?: is|'s) (?:the )?)?(?:chart(?: for| of)?|price of|overview of) (.+)$/i)
+    const suffix = cleaned.match(/^(?:(?:show(?: me)?|display|give me|pull up|open) (?:the )?)?(.+?)(?:'s)?\s+(?:price )?chart$/i)
+    const plot = cleaned.match(/^(?:plot|graph|show(?: me)? how|i(?:'d| would) like to see how|i (?:want|would like) to see how) (.+?)(?: (?:has )?(?:moved|performed)|'s (?:price|moves))?$/i)
     const analysis = cleaned.match(/^(?:analy[sz]e|technical analysis (?:of|for)) (.+)$/i)
     const overview = cleaned.match(/^(?:show(?: me)?|display|overview of) ([\p{L}\d][\p{L}\d ._-]{0,38})$/iu)
     const follow = prior && /^(?:(?:show|give) me )?(?:the |its )?(?:technical (?:analysis|indicators)|chart)$/i.test(cleaned)
-    const target = (m?.[1] ?? suffix?.[1] ?? analysis?.[1] ?? (follow ? 'it' : overview?.[1]))?.trim().replace(/'s$/i, '')
-    const resolved = target && /^(?:it|its|this|that|them)$/i.test(target) ? prior?.query.assets[0] : target
+    const target = (m?.[1] ?? suffix?.[1] ?? plot?.[1] ?? analysis?.[1] ?? (follow ? 'it' : overview?.[1]))?.trim().replace(/'s$/i, '')
+    const inContext = Boolean(target && pointsToActiveAsset.test(target))
+    const resolved = inContext ? prior?.coins.length === 1 ? prior.coins[0]!.id : undefined : target
     if (resolved) {
-      const view = analysis || (follow && /technical/i.test(cleaned)) ? 'analysis' : ohlc ? 'candles' : suffix || /\bchart\b/i.test(cleaned) || days ? 'chart' : 'overview'
-      query = { view, assets: [resolved], days: days ?? prior?.query.days ?? 7 }
+      const view = analysis || (follow && /technical/i.test(cleaned)) ? 'analysis' : ohlc ? 'candles' : suffix || plot || /\bchart\b/i.test(cleaned) || days ? 'chart' : 'overview'
+      const active = prior?.coins.length === 1 ? prior.coins[0] : undefined
+      const same = active && (inContext || refersToCoin(resolved, active))
+      query = { view, assets: [resolved], days: days ?? (same ? prior?.query.days : undefined) ?? 7, ...(view === 'chart' && same && prior?.query.mark ? { mark: prior.query.mark } : {}) }
     }
   }
   const parsed = marketQuerySchema.safeParse(query)

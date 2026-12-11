@@ -114,18 +114,24 @@ export const aiRoutes = (ctx: AppCtx): FastifyPluginAsync => async app => {
   })
 
   // Speech → text → chat. STT order: user's own key (opt-in) → server's local faster-whisper → typed fallback.
-  app.post('/v1/ai/voice', { preHandler: any, config: ctx.rl(20), bodyLimit: 1024 * 1024 }, async req => {
+  app.post('/v1/ai/voice', { preHandler: any, config: ctx.rl(20), bodyLimit: 1024 * 1024 }, async (req, reply) => {
     const b = z.object({ audioBase64: z.string().max(515_000).regex(/^[A-Za-z0-9+/]+={0,2}$/), sampleRate: z.literal(16000).default(16000), conversationId: z.string().max(40).nullish(), channel: z.enum(['web', 'g2', 'voice']).optional() }).parse(req.body)
-    const stt = (await userStt(actx, req.userId!)) ?? realSttFromEnv()
-    if (!stt) return { needsTyping: true, message: 'No speech-to-text available. Type your request instead, or enable speech-to-text on an OpenAI/Groq connection.' }
-    let t
     const pcm = Buffer.from(b.audioBase64, 'base64')
     if (pcm.length < 8000 || pcm.length > 384_000 || pcm.length % 2 !== 0) return { needsTyping: true, message: 'No usable microphone audio. Hold the control and speak, or type your request.' }
-    try { t = await stt.transcribe(pcm, { sampleRate: b.sampleRate }) }
-    catch { return { needsTyping: true, message: 'Speech-to-text failed. Type your request instead.' } }
+    const started = performance.now()
+    const local = realSttFromEnv()
+    const preferred = await userStt(actx, req.userId!)
+    const stt = preferred ?? local
+    if (!stt) return { needsTyping: true, message: 'Speech recognition is unavailable. You can type your question.' }
+    const options = { sampleRate: b.sampleRate, profile: 'interactive' as const }
+    const t = await stt.transcribe(pcm, options).catch(() => preferred && local ? local.transcribe(pcm, options).catch(() => null) : null)
+    const spokenAt = performance.now()
+    reply.header('Server-Timing', `stt;dur=${Math.round(spokenAt - started)}`)
+    if (!t) return { needsTyping: true, message: 'Speech recognition failed. Try again or type your question.' }
     if (!t.text.trim()) return { needsTyping: true, transcript: '', sttProvider: t.provider, message: 'Heard nothing. Try again or type.' }
     if (t.confidence !== null && t.confidence < 0.45) return { needsTyping: true, message: 'I did not hear that clearly. Try again or type your request.' }
-    const r = await chatTurn(actx, req.userId!, { message: t.text, conversationId: b.conversationId, deviceId: req.deviceId, channel: req.deviceId ? 'g2' : b.channel ?? 'voice', preferAi: true })
+    const r = await chatTurn(actx, req.userId!, { message: t.text, conversationId: b.conversationId, deviceId: req.deviceId, channel: req.deviceId ? 'g2' : 'voice' })
+    reply.header('Server-Timing', `stt;dur=${Math.round(spokenAt - started)}, answer;dur=${Math.round(performance.now() - spokenAt)}`)
     return send({ transcript: t.text, sttProvider: t.provider, sttLabel: t.label ?? null, ...r })
   })
 

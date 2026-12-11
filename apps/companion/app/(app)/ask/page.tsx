@@ -1,87 +1,163 @@
 'use client'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
+import { marketCardSchema } from '@helm/shared'
 import { api, ApiError } from '@/lib/api'
 import { useApi } from '@/lib/hooks'
 import { recordPcm16 } from '@/lib/audio'
-import { Btn, Card, PageHeader } from '../../ui'
-import { PreviewPanel } from '../../trade-flow'
+import { Btn, Card } from '../../ui'
 import { MarketBriefCard, MarketResearchCard } from './market-card'
+
+const PreviewPanel = dynamic(() => import('../../trade-flow').then(module => module.PreviewPanel))
 
 type CardT = { kind: 'preview' | 'agent_draft' | 'agent_control' | 'agent_paused' | 'clarify' | 'info' | 'market' | 'market_brief' | 'price_alert'; data: Record<string, any> }
 interface Msg { id?: string; role: 'user' | 'assistant'; content: string; cards?: CardT[] | null; engine?: string; provider?: string | null; model?: string | null; fallback?: string | null }
 interface Turn { conversationId: string; text: string; cards: CardT[]; engine: string; provider: string | null; model: string | null; fallback: string | null; transcript?: string; needsTyping?: boolean; message?: string }
 
-const EXAMPLES = ["Show me Bitcoin's seven-day chart", 'Analyse ASTER', 'Compare Ethereum with Solana', 'Show trending coins', "What's my portfolio worth?", 'Alert me when ETH drops below 2500']
+const examples = [
+  { label: 'Bitcoin chart', question: 'Show me Bitcoin’s seven-day chart' },
+  { label: 'ASTER resistance', question: 'Mark resistance for ASTER' },
+  { label: 'Trending coins', question: 'Show trending coins' },
+]
+
+function keepConversation(id: string | null) {
+  const url = new URL(window.location.href)
+  if (url.pathname !== '/ask') return
+  if (id) url.searchParams.set('conversation', id)
+  else url.searchParams.delete('conversation')
+  window.history.replaceState(null, '', url)
+}
 
 export default function AskHelm() {
-  const convs = useApi<{ conversations: Array<{ id: string; title: string; channel: string; updatedAt: string; messages: number }> }>('/v1/ai/conversations')
-  const cfgs = useApi<{ configs: Array<{ label: string; model: string; isDefault: boolean; enabled: boolean; status: string }> }>('/v1/ai/configs')
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const convs = useApi<{ conversations: Array<{ id: string; title: string }> }>(historyOpen ? '/v1/ai/conversations' : null)
   const [cid, setCid] = useState<string | null>(null)
   const [msgs, setMsgs] = useState<Msg[]>([])
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
+  const [loadingHistory, setLoadingHistory] = useState(false)
   const [rec, setRec] = useState<{ stop: boolean } | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const end = useRef<HTMLDivElement>(null)
-  useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }) }, [msgs])
-  const ai = cfgs.data?.configs.find(c => c.isDefault && c.enabled)
+  const lock = useRef(false)
+  const recording = useRef<{ stop: boolean } | null>(null)
+  useEffect(() => {
+    if (msgs.length) end.current?.scrollIntoView({ block: 'nearest' })
+  }, [msgs])
+  useEffect(() => () => {
+    if (recording.current) { recording.current.stop = true; recording.current = null }
+  }, [])
+  const activeMarket = useMemo(() => {
+    const market = msgs.slice().reverse().find(m => m.cards?.some(c => c.kind === 'market' || (c.kind === 'clarify' && c.data.market)))
+    return marketCardSchema.safeParse(market?.cards?.find(c => c.kind === 'market')?.data).data
+  }, [msgs])
 
-  const open = async (id: string) => { setCid(id); const r = await api<{ messages: Msg[] }>(`/v1/ai/conversations/${id}`); setMsgs(r.messages) }
-  const push = (r: Turn) => { setCid(r.conversationId); setMsgs(m => [...m, { role: 'assistant', content: r.text, cards: r.cards, engine: r.engine, provider: r.provider, model: r.model, fallback: r.fallback }]); convs.reload() }
+  const open = useCallback(async (id: string, restore = false) => {
+    if (lock.current) return
+    lock.current = true
+    setLoadingHistory(true)
+    setErr(null)
+    try {
+      const r = await api<{ messages: Msg[] }>(`/v1/ai/conversations/${encodeURIComponent(id)}`)
+      setCid(id); setMsgs(r.messages); keepConversation(id); setHistoryOpen(false)
+    } catch (error) {
+      if (restore) keepConversation(null)
+      setErr(error instanceof ApiError && error.status !== 404 ? error.message : 'That conversation could not be opened. You can start a new one.')
+    } finally {
+      lock.current = false
+      setLoadingHistory(false)
+    }
+  }, [])
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('conversation')
+    if (id) void open(id, true)
+  }, [open])
+
+  const push = (r: Turn) => {
+    setCid(r.conversationId)
+    keepConversation(r.conversationId)
+    setMsgs(m => [...m, { role: 'assistant', content: r.text, cards: r.cards, engine: r.engine, provider: r.provider, model: r.model, fallback: r.fallback }])
+    if (historyOpen) void convs.reload()
+  }
   const send = async (m = text) => {
-    if (!m.trim() || busy || rec) return
-    setBusy(true); setErr(null); setText(''); setMsgs(x => [...x, { role: 'user', content: m }])
-    try { push(await api<Turn>('/v1/ai/chat', { method: 'POST', body: { message: m, conversationId: cid, channel: 'web' } })) }
-    catch (e) { setErr(e instanceof ApiError ? e.message : 'Failed') } finally { setBusy(false) }
+    const message = m.trim()
+    if (!message || lock.current) return
+    lock.current = true
+    setBusy(true); setErr(null); setText(''); setMsgs(x => [...x, { role: 'user', content: message }])
+    try { push(await api<Turn>('/v1/ai/chat', { method: 'POST', body: { message, conversationId: cid, channel: 'web' } })) }
+    catch (e) { setErr(e instanceof ApiError ? e.message : 'Could not send your question. Try again.'); setMsgs(x => x.slice(0, -1)); setText(message) }
+    finally { lock.current = false; setBusy(false) }
   }
   const voice = async () => {
-    if (rec) { rec.stop = true; return }
-    if (busy) return
-    const sig = { stop: false }; setRec(sig); setErr(null)
+    if (recording.current) { recording.current.stop = true; return }
+    if (lock.current) return
+    lock.current = true
+    const sig = { stop: false }; recording.current = sig; setRec(sig); setErr(null)
     try {
       const a = await recordPcm16(12_000, undefined, sig)
-      setRec(null); setBusy(true)
+      if (recording.current !== sig) return
+      recording.current = null; setRec(null); setBusy(true)
       const r = await api<Turn>('/v1/ai/voice', { method: 'POST', body: { audioBase64: a.base64, sampleRate: 16000, conversationId: cid, channel: 'voice' } })
       if (r.needsTyping) { setErr(r.message ?? 'Type your request instead.'); return }
-      setMsgs(x => [...x, { role: 'user', content: `🎙 ${r.transcript}` }]); push(r)
-    } catch (e) { setErr(e instanceof ApiError ? e.message : 'Microphone unavailable — type instead.') } finally { setRec(null); setBusy(false) }
+      setMsgs(x => [...x, { role: 'user', content: r.transcript ?? 'Voice question' }]); push(r)
+    } catch (e) { setErr(e instanceof ApiError ? e.message : 'Microphone unavailable. You can type your question.') }
+    finally { lock.current = false; recording.current = null; setRec(null); setBusy(false) }
   }
+  const pending = busy || !!rec || loadingHistory
 
   return (
-    <div className="space-y-4">
-      <PageHeader title="Ask HELM" subtitle={<>Research crypto, check your portfolio or prepare an action for review. Market research works without an exchange account. {ai ? <span className="text-up">{ai.label} · {ai.model}</span> : <Link className="underline" href="/settings/ai">Connect an AI provider</Link>}</>} />
-      <div className="grid gap-4 lg:grid-cols-[220px_1fr]">
-        <Card title="Conversations" action={<Btn variant="quiet" onClick={() => { setCid(null); setMsgs([]) }} testId="ask-new">New</Btn>}>
-          <ul className="space-y-1 text-sm">{convs.data?.conversations.map(c => <li key={c.id}><button type="button" className={`w-full truncate rounded px-2 py-1 text-left ${c.id === cid ? 'bg-graphite-800' : 'hover:bg-graphite-900'}`} onClick={() => open(c.id)}>{c.channel === 'g2' ? '◐ ' : ''}{c.title}</button></li>)}</ul>
-        </Card>
-        <Card testId="ask-chat">
-          <div className="flex min-h-[420px] flex-col">
-            <div className="flex-1 space-y-3 overflow-y-auto">
-              {!msgs.length && <div className="space-y-2"><div className="text-sm text-graphite-400">Try:</div><div className="flex flex-wrap gap-2">{EXAMPLES.map(e => <button key={e} type="button" className="pill border border-graphite-700 hover:border-amber-helm" onClick={() => send(e)}>{e}</button>)}</div></div>}
+    <div className="mx-auto max-w-3xl space-y-5">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-3xl font-semibold tracking-tight">Ask HELM</h1>
+          <p className="mt-1 text-sm text-graphite-300">Ask for a crypto chart, then follow up in your own words.</p>
+        </div>
+        <div className="flex gap-1">
+          <button type="button" className="btn btn-quiet" aria-expanded={historyOpen} aria-controls="ask-history" disabled={pending} onClick={() => setHistoryOpen(open => !open)}>Past chats</button>
+          {cid && <Btn variant="quiet" disabled={pending} onClick={() => { setCid(null); setMsgs([]); setText(''); setErr(null); keepConversation(null) }} testId="ask-new">New chat</Btn>}
+        </div>
+      </header>
+      {historyOpen && <section id="ask-history" className="card px-4 py-3" aria-label="Past chats">
+        {convs.loading ? <p role="status" className="text-sm text-graphite-300">Loading past chats…</p>
+          : convs.error ? <button type="button" className="btn btn-quiet" onClick={() => void convs.reload()}>Retry loading past chats</button>
+          : convs.data?.conversations.length ? <ul className="space-y-1 text-sm">
+            {convs.data.conversations.map(c => <li key={c.id}><button type="button" disabled={pending} className="w-full rounded-lg px-2 py-2 text-left hover:bg-graphite-850" aria-current={c.id === cid ? 'true' : undefined} onClick={() => void open(c.id)}>{c.title}</button></li>)}
+          </ul> : <p className="text-sm text-graphite-300">Your conversations will appear here.</p>}
+      </section>}
+      <Card testId="ask-chat">
+          {msgs.length > 0 && <div className="mb-5 space-y-4">
               {msgs.map((m, i) => (
-                <div key={i} className={m.role === 'user' ? 'ml-auto max-w-[80%] rounded-lg bg-graphite-800 px-3 py-2 text-sm' : 'max-w-[92%] space-y-2'} data-testid={m.role === 'user' ? 'ask-user' : 'ask-reply'}>
+                <div key={m.id ?? i} className={m.role === 'user' ? 'ml-auto w-fit max-w-[88%] rounded-lg bg-graphite-800 px-3 py-2 text-sm break-words' : 'space-y-2 break-words'} data-testid={m.role === 'user' ? 'ask-user' : 'ask-reply'}>
                   {m.role === 'user' ? m.content : (
                     <>
                       <div className="whitespace-pre-wrap text-sm">{m.content}</div>
-                      <div className="text-[11px] text-graphite-500" data-testid="ask-engine">{m.engine === 'llm' ? `${m.provider} · ${m.model}` : m.engine === 'safety' ? 'safety rule' : 'structured parser (no AI)'}{m.fallback && m.fallback !== 'no_ai_configured' ? ` · fallback: ${m.fallback}` : ''}</div>
-                      {m.cards?.map((c, j) => <CardView key={j} c={c} choose={i === msgs.length - 1 && !busy ? send : undefined} onSaved={t => setMsgs(x => [...x, { role: 'assistant', content: t, engine: 'deterministic' }])} />)}
+                      <details className="text-xs text-graphite-300"><summary className="w-fit cursor-pointer">Response details</summary><p className="mt-1" data-testid="ask-engine">{m.engine === 'llm' ? `${m.provider} · ${m.model}` : m.engine === 'safety' ? 'safety rule' : 'HELM parsed the request'}{m.fallback && m.fallback !== 'no_ai_configured' ? ` · ${m.fallback}` : ''}</p></details>
+                      {m.cards?.map((c, j) => <CardView key={j} c={c} choose={i === msgs.length - 1 && !pending ? send : undefined} onSaved={t => setMsgs(x => [...x, { role: 'assistant', content: t, engine: 'deterministic' }])} />)}
                     </>
                   )}
                 </div>
               ))}
-              {busy && <div className="text-sm text-graphite-400">Thinking…</div>}
-              <div ref={end} />
-            </div>
-            {err && <div className="mt-2 text-sm text-down" data-testid="ask-error">{err}</div>}
-            <form className="mt-3 flex gap-2" onSubmit={e => { e.preventDefault(); send() }}>
-              <input className="input flex-1" value={text} onChange={e => setText(e.target.value)} placeholder="Ask or instruct… (HELM never executes without your confirmation)" maxLength={2000} data-testid="ask-input" />
-              <Btn onClick={voice} testId="ask-mic">{rec ? 'Stop' : '🎙'}</Btn>
-              <Btn type="submit" variant="amber" busy={busy} testId="ask-send">Send</Btn>
-            </form>
-          </div>
-        </Card>
-      </div>
+          </div>}
+          {activeMarket && <div className="mb-3 flex flex-wrap items-center gap-2 text-xs" aria-label="Active chart">
+            <span className="rounded-md bg-amber-helm/12 px-2 py-1.5 font-medium text-amber-helm">{activeMarket.title} · {activeMarket.view === 'overview' ? 'overview' : `${activeMarket.days} days`}</span>
+            {activeMarket.series.length === 1 && <Btn variant="quiet" disabled={pending} onClick={() => send('Mark resistance')}>Mark resistance</Btn>}
+            {activeMarket.days !== 30 && <Btn variant="quiet" disabled={pending} onClick={() => send('Make it 30 days')}>View 30 days</Btn>}
+          </div>}
+          {err && <p className="mb-3 text-sm text-down" role="alert" data-testid="ask-error">{err}</p>}
+          {pending && <p className="mb-3 text-sm text-graphite-300" role="status">{rec ? 'Listening… Select Stop to send.' : loadingHistory ? 'Opening conversation…' : 'Finding your answer…'}</p>}
+          <form className="grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[1fr_auto_auto]" onSubmit={e => { e.preventDefault(); void send() }}>
+            <input className="input col-span-2 min-w-0 sm:col-span-1" aria-label="Your question for HELM" value={text} onChange={e => setText(e.target.value)} placeholder={msgs.length ? 'Ask a follow-up' : 'Try “Show Bitcoin’s seven-day chart”'} maxLength={2000} data-testid="ask-input" />
+            <Btn onClick={voice} disabled={busy || loadingHistory} className="justify-center" testId="ask-mic">{rec ? 'Stop' : 'Speak'}</Btn>
+            <Btn type="submit" variant="amber" disabled={pending || !text.trim()} className="justify-center" testId="ask-send">Send</Btn>
+          </form>
+          {!msgs.length && <div className="mt-4 flex flex-wrap items-center gap-2 text-sm text-graphite-300">
+            <span>Try asking</span>
+            {examples.map(example => <button key={example.label} type="button" disabled={pending} className="rounded-lg border border-graphite-700 px-3 py-2 font-medium text-graphite-100 hover:border-amber-helm disabled:opacity-50" onClick={() => void send(example.question)}>{example.label}</button>)}
+          </div>}
+          <div ref={end} />
+      </Card>
+      {!msgs.length && <p className="text-sm text-graphite-300">Have Even G2 glasses? <Link href="/devices" className="underline hover:text-graphite-100">Pair your glasses</Link></p>}
     </div>
   )
 }
@@ -170,7 +246,7 @@ function CardView({ c, onSaved, choose }: { c: CardT; onSaved: (t: string) => vo
   }
   if (c.kind === 'agent_paused') return <div className="rounded-lg border border-graphite-700 p-2 text-xs text-graphite-300">{c.data.note}</div>
   if (c.kind === 'info' && c.data.title === 'Portfolio') return <div className="rounded-lg border border-graphite-700 p-2 text-xs"><b>Net ${c.data.netLiquidationUsd}</b> · uPnL ${c.data.unrealizedPnlUsd} · {(c.data.accounts ?? []).map((a: { alias: string; valueUsd: string }) => `${a.alias} $${a.valueUsd}`).join(' · ')}</div>
-  return <pre className="max-h-40 overflow-auto rounded bg-graphite-950 p-2 text-[11px]">{JSON.stringify(c.data, null, 1)}</pre>
+  return null
 }
 
 

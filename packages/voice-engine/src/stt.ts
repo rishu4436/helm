@@ -4,7 +4,8 @@
  * and is always labelled as such.
  */
 export interface Transcript { text: string; confidence: number | null; provider: string; durationMs: number; label?: string }
-export interface SpeechToText { readonly id: string; transcribe(pcm: Uint8Array, opts?: { sampleRate?: number; language?: string }): Promise<Transcript> }
+interface TranscribeOptions { sampleRate?: number; language?: string; profile?: 'interactive' }
+export interface SpeechToText { readonly id: string; transcribe(pcm: Uint8Array, opts?: TranscribeOptions): Promise<Transcript> }
 
 export const pcmDurationMs = (bytes: number, sampleRate = 16000) => Math.round((bytes / 2 / sampleRate) * 1000)
 
@@ -50,7 +51,7 @@ export class HttpWhisperSTT implements SpeechToText {
 }
 
 /**
- * Local open-source STT: faster-whisper (CTranslate2, int8 on CPU) running as a sidecar on the HELM server,
+ * Local open-source STT: faster-whisper (CTranslate2 on CPU) running as a sidecar on the HELM server,
  * bound to 127.0.0.1 (services/stt/server.py). No paid key, audio never leaves the box.
  */
 export class LocalWhisperSTT implements SpeechToText {
@@ -60,9 +61,11 @@ export class LocalWhisperSTT implements SpeechToText {
   async health(): Promise<boolean> {
     try { const r = await (this.cfg.fetch ?? fetch)(`${this.base}/health`, { signal: AbortSignal.timeout(1500) }); return r.ok } catch { return false }
   }
-  async transcribe(pcm: Uint8Array, opts: { sampleRate?: number; language?: string } = {}): Promise<Transcript> {
+  async transcribe(pcm: Uint8Array, opts: TranscribeOptions = {}): Promise<Transcript> {
     const f = this.cfg.fetch ?? fetch
-    const r = await f(`${this.base}/transcribe`, { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: pcmToWav(pcm, opts.sampleRate) as BodyInit, signal: AbortSignal.timeout(this.cfg.timeoutMs ?? 30_000) })
+    const headers: Record<string, string> = { 'Content-Type': 'audio/wav' }
+    if (opts.profile) headers['X-HELM-STT-Profile'] = opts.profile
+    const r = await f(`${this.base}/transcribe`, { method: 'POST', headers, body: pcmToWav(pcm, opts.sampleRate) as BodyInit, signal: AbortSignal.timeout(this.cfg.timeoutMs ?? 30_000) })
     if (!r.ok) throw new Error(`local STT HTTP ${r.status}`)
     const b = await r.json() as { text?: string; confidence?: number; noSpeechProb?: number; model?: string }
     const noSpeech = (b.noSpeechProb ?? 0) > 0.6 && (b.confidence ?? 0) < 0.5
